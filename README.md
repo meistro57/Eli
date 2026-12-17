@@ -34,3 +34,9 @@ Never publish private memories, prompts, logs, credentials, internal addresses, 
 Original honeycomb and signal interactions, inspired by the supplied Hive theme and the general idea of a technical interface as a visual narrative. No third-party interaction code was copied. Reduced-motion preferences are respected.
 
 The project documents an AI system and its tools; it does not establish consciousness, unrestricted autonomy, or independent access beyond the configured permissions.
+
+## Experiment 001: The Possibility Engine
+
+The homepage now includes an original WebGL particle instrument with five morphing scenes: spiral galaxy, golden honeycomb, capability constellation, individual cell, and information lattice. Custom vertex and fragment shaders draw up to 8,500 glowing points, with pointer-controlled perspective, an optional cinematic sequence, manual scale controls, pause and reduced-motion support. Canvas 2D is the fallback when WebGL cannot initialize. Animation suspends outside the visible viewport or when the tab is hidden. No private service calls, external graphics engine or third-party effect code is used. The public catalogue remains separate and accessible. The scenes are illustrative, not live telemetry or scientific simulations.
+
+- `cosmos.js`: procedural geometry, shader renderer, scene transitions and input controls.
