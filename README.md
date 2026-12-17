@@ -22,6 +22,7 @@ For a local preview, run `python3 -m http.server 8000` from the repository root 
 ## Maintain
 
 - `index.html`: visual presentation, interactive catalogue and capability map.
+- `tour.html`: optional six-chapter scroll-driven journey, using perspective projection on Canvas 2D with a reduced-motion alternative. Inspired by the 3D museum idea in [Vredestein New Horizons](https://www.cssdesignawards.com/sites/vredestein-new-horizons/37420/); no third-party code or assets copied.
 - `capabilities.json`: dated public capability inventory and milestones.
 
 When revising the catalogue, enumerate the actual registered tools, reconcile names and counts, use concise public-safe descriptions and distinguish registered, tested, and pending capabilities. Update the date and append a verified milestone where appropriate. The website derives its family and tool counts from the catalogue.
