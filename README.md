@@ -1,0 +1,35 @@
+# Eli | The Hive Capability Atlas
+
+**Intelligence through curiosity.**
+
+A public, versioned capability atlas for the human–AI collaboration between Meistro and Eli, and the specialist agents of the Hive.
+
+## Explore
+
+The website uses a responsive honey-and-violet visual language inspired by the Quantum Minds United site supplied by Meistro. The interactive honeycomb connects ten capability families to a searchable catalogue of registered tools. Its signal paths and illustrative interface previews are visual explanations, not live tool calls.
+
+- 69 tools in the initial snapshot: 55 HiveMind Bridge tools and 14 G098 Crush Controller tools.
+- Six operator tools are registered; operator-only inspection has been verified.
+- First remotely initiated development job and token-budget regression checks are still pending in the initial snapshot.
+- All public counts are dated, not live telemetry.
+
+## Publish
+
+In GitHub, open **Settings → Pages**, select **Deploy from a branch**, choose **main / (root)**, then save. Expected project URL: https://meistro57.github.io/Eli/
+
+For a local preview, run `python3 -m http.server 8000` from the repository root and visit http://localhost:8000. The page fetches the catalogue as a relative JSON file.
+
+## Maintain
+
+- `index.html`: visual presentation, interactive catalogue and capability map.
+- `capabilities.json`: dated public capability inventory and milestones.
+
+When revising the catalogue, enumerate the actual registered tools, reconcile names and counts, use concise public-safe descriptions and distinguish registered, tested, and pending capabilities. Update the date and append a verified milestone where appropriate. The website derives its family and tool counts from the catalogue.
+
+Never publish private memories, prompts, logs, credentials, internal addresses, repository authorization records or raw service responses. No administrative controls or live private endpoints belong on the public website. Keep semantic-search costs and permission requirements in mind when describing actual tools. The site has no analytics script; its fonts use Google Fonts with local fallback.
+
+## Design notes
+
+Original honeycomb and signal interactions, inspired by the supplied Hive theme and the general idea of a technical interface as a visual narrative. No third-party interaction code was copied. Reduced-motion preferences are respected.
+
+The project documents an AI system and its tools; it does not establish consciousness, unrestricted autonomy, or independent access beyond the configured permissions.
