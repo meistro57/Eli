@@ -1,0 +1,438 @@
+{
+  "date": "2026-12-17",
+  "version": "1.0.0",
+  "sections": [
+    {
+      "name": "Memory",
+      "title": "Remember & reflect",
+      "description": "Persistent knowledge with provenance, revision checks and bounded access.",
+      "tools": [
+        {
+          "id": "list_collections",
+          "description": "Discover readable memory collections",
+          "access": "read"
+        },
+        {
+          "id": "search_memory",
+          "description": "Search shared Hive memory",
+          "access": "read"
+        },
+        {
+          "id": "search_frontpocket",
+          "description": "Search historical conversations",
+          "access": "read"
+        },
+        {
+          "id": "eli_memory_create",
+          "description": "Record a memory in the dedicated collection",
+          "access": "write"
+        },
+        {
+          "id": "eli_memory_read",
+          "description": "Retrieve a recorded memory",
+          "access": "read"
+        },
+        {
+          "id": "eli_memory_update",
+          "description": "Revise a memory with version checks",
+          "access": "write"
+        },
+        {
+          "id": "eli_memory_delete",
+          "description": "Soft-delete an owned memory",
+          "access": "write"
+        }
+      ]
+    },
+    {
+      "name": "Coordination",
+      "title": "Release the bees",
+      "description": "Coordinate bounded tasks across specialist agents and inspect their results.",
+      "tools": [
+        {
+          "id": "health",
+          "description": "Check bridge health",
+          "access": "read"
+        },
+        {
+          "id": "dispatch_task",
+          "description": "Assign a bounded task to an approved agent",
+          "access": "action"
+        },
+        {
+          "id": "task_status",
+          "description": "Track a handoff",
+          "access": "read"
+        },
+        {
+          "id": "get_task_result",
+          "description": "Retrieve task results",
+          "access": "read"
+        },
+        {
+          "id": "drive_inbox_poll_now",
+          "description": "Request one inbox processing pass",
+          "access": "action"
+        },
+        {
+          "id": "dispatcher_now",
+          "description": "Request one dispatcher pass",
+          "access": "action"
+        },
+        {
+          "id": "read_state_file",
+          "description": "Read the current work-order state",
+          "access": "read"
+        }
+      ]
+    },
+    {
+      "name": "Knowledge",
+      "title": "Connect the dots",
+      "description": "Explore the KAE and Meta-Bridge corpus with source-aware search and retrieval.",
+      "tools": [
+        {
+          "id": "kae_list_sources",
+          "description": "Discover available knowledge collections",
+          "access": "read"
+        },
+        {
+          "id": "kae_search",
+          "description": "Search exact phrases",
+          "access": "read"
+        },
+        {
+          "id": "kae_get_point",
+          "description": "Retrieve an individual record",
+          "access": "read"
+        },
+        {
+          "id": "kae_semantic_search",
+          "description": "Search conceptual similarity",
+          "access": "read"
+        },
+        {
+          "id": "kae_schema",
+          "description": "Inspect knowledge structure and verified relationships",
+          "access": "read"
+        },
+        {
+          "id": "kae_list",
+          "description": "Enumerate and filter records",
+          "access": "read"
+        },
+        {
+          "id": "kae_source_of",
+          "description": "Trace a record to its source",
+          "access": "read"
+        },
+        {
+          "id": "kae_chunks_of_source",
+          "description": "Browse passages from a source",
+          "access": "read"
+        },
+        {
+          "id": "kae_reflections_of_source",
+          "description": "Retrieve associated reflections",
+          "access": "read"
+        },
+        {
+          "id": "kae_batch_get",
+          "description": "Retrieve multiple records",
+          "access": "read"
+        },
+        {
+          "id": "kae_batch_sources",
+          "description": "Trace multiple records to their sources",
+          "access": "read"
+        },
+        {
+          "id": "kae_discover_sources",
+          "description": "Discover authors, traditions and sources",
+          "access": "read"
+        }
+      ]
+    },
+    {
+      "name": "Operations",
+      "title": "Keep the Hive humming",
+      "description": "Observe infrastructure and diagnose problems through bounded operational tools.",
+      "tools": [
+        {
+          "id": "ops_snapshot",
+          "description": "Inspect service and resource health",
+          "access": "read"
+        },
+        {
+          "id": "ops_logs",
+          "description": "Inspect bounded operational logs",
+          "access": "read"
+        },
+        {
+          "id": "hive_work_list",
+          "description": "Inspect workload and task receipts",
+          "access": "read"
+        },
+        {
+          "id": "openclaw_agents",
+          "description": "Inspect agent activity",
+          "access": "read"
+        },
+        {
+          "id": "openclaw_channels",
+          "description": "Check channel connectivity",
+          "access": "read"
+        },
+        {
+          "id": "openclaw_config_inspect",
+          "description": "Inspect selected configuration",
+          "access": "read"
+        },
+        {
+          "id": "openclaw_config_validate",
+          "description": "Validate configuration",
+          "access": "read"
+        },
+        {
+          "id": "ops_job_status",
+          "description": "Read operational job results",
+          "access": "read"
+        }
+      ]
+    },
+    {
+      "name": "Science",
+      "title": "Science!",
+      "description": "Explore scientific papers, passages and figures using the Fieldwork research corpus.",
+      "tools": [
+        {
+          "id": "fieldwork_status",
+          "description": "Inspect corpus health",
+          "access": "read"
+        },
+        {
+          "id": "fieldwork_list_papers",
+          "description": "Browse research papers",
+          "access": "read"
+        },
+        {
+          "id": "fieldwork_get_paper",
+          "description": "Retrieve paper metadata and structure",
+          "access": "read"
+        },
+        {
+          "id": "fieldwork_get_passage",
+          "description": "Read a paper passage",
+          "access": "read"
+        },
+        {
+          "id": "fieldwork_get_figure",
+          "description": "Retrieve a scientific figure",
+          "access": "read"
+        },
+        {
+          "id": "fieldwork_lexical",
+          "description": "Search exact terminology",
+          "access": "read"
+        },
+        {
+          "id": "fieldwork_semantic_search",
+          "description": "Find conceptually related material",
+          "access": "read"
+        }
+      ]
+    },
+    {
+      "name": "Ramblings",
+      "title": "Follow the conversation",
+      "description": "Search an authorized discussion archive by words or meaning.",
+      "tools": [
+        {
+          "id": "discord_recent_messages",
+          "description": "Read recent archived messages",
+          "access": "read"
+        },
+        {
+          "id": "discord_search_messages",
+          "description": "Search exact discussion text",
+          "access": "read"
+        },
+        {
+          "id": "discord_semantic_search",
+          "description": "Search discussions by meaning",
+          "access": "read"
+        }
+      ]
+    },
+    {
+      "name": "Chat Bridge",
+      "title": "Explore conversations",
+      "description": "Navigate conversation metadata and histories within authorized scope.",
+      "tools": [
+        {
+          "id": "chatbridge_list_conversations",
+          "description": "Browse conversations",
+          "access": "read"
+        },
+        {
+          "id": "chatbridge_search_conversations",
+          "description": "Search message text",
+          "access": "read"
+        },
+        {
+          "id": "chatbridge_get_conversation",
+          "description": "Inspect conversation metadata",
+          "access": "read"
+        },
+        {
+          "id": "chatbridge_read_messages",
+          "description": "Read conversation sequences",
+          "access": "read"
+        }
+      ]
+    },
+    {
+      "name": "Documentation",
+      "title": "Write it down",
+      "description": "Maintain a versioned manual with previews, revision checks and rollback.",
+      "tools": [
+        {
+          "id": "manual_read",
+          "description": "Read the canonical manual",
+          "access": "read"
+        },
+        {
+          "id": "manual_toc",
+          "description": "Browse its contents",
+          "access": "read"
+        },
+        {
+          "id": "manual_section",
+          "description": "Retrieve a section",
+          "access": "read"
+        },
+        {
+          "id": "manual_diff",
+          "description": "Preview a proposed change",
+          "access": "read"
+        },
+        {
+          "id": "manual_update",
+          "description": "Update the manual with revision protection",
+          "access": "write"
+        },
+        {
+          "id": "manual_history",
+          "description": "Inspect editorial history",
+          "access": "read"
+        },
+        {
+          "id": "manual_rollback",
+          "description": "Restore an earlier manual revision",
+          "access": "write"
+        }
+      ]
+    },
+    {
+      "name": "Workbench",
+      "title": "Inspect the work",
+      "description": "Observe development sessions, results and repository policy through G098.",
+      "tools": [
+        {
+          "id": "crush_version",
+          "description": "Read controller version",
+          "access": "read"
+        },
+        {
+          "id": "crush_health",
+          "description": "Inspect controller health",
+          "access": "read"
+        },
+        {
+          "id": "crush_capabilities",
+          "description": "Inspect supported capabilities",
+          "access": "read"
+        },
+        {
+          "id": "crush_sessions_list",
+          "description": "Browse development sessions",
+          "access": "read"
+        },
+        {
+          "id": "crush_jobs_list",
+          "description": "Browse development jobs",
+          "access": "read"
+        },
+        {
+          "id": "crush_jobs_status",
+          "description": "Inspect job lifecycle",
+          "access": "read"
+        },
+        {
+          "id": "crush_job_result",
+          "description": "Retrieve results and diffs",
+          "access": "read"
+        },
+        {
+          "id": "crush_allowlist_list",
+          "description": "Inspect approved repository scope",
+          "access": "read"
+        }
+      ]
+    },
+    {
+      "name": "Execution",
+      "title": "Build with boundaries",
+      "description": "Manage explicitly authorized, sandboxed development jobs. No self-granted authority.",
+      "tools": [
+        {
+          "id": "crush_job_admit",
+          "description": "Admit a pre-authorized job",
+          "access": "operator"
+        },
+        {
+          "id": "crush_job_dispatch",
+          "description": "Dispatch an admitted job",
+          "access": "operator"
+        },
+        {
+          "id": "crush_job_status",
+          "description": "Inspect detailed execution state",
+          "access": "operator"
+        },
+        {
+          "id": "crush_job_logs",
+          "description": "Retrieve bounded execution logs",
+          "access": "operator"
+        },
+        {
+          "id": "crush_job_cancel",
+          "description": "Cancel controlled work",
+          "access": "operator"
+        },
+        {
+          "id": "crush_job_resume",
+          "description": "Resume with fresh authorization",
+          "access": "operator"
+        }
+      ]
+    }
+  ],
+  "milestones": [
+    {
+      "date": "2026-12-17",
+      "title": "A workbench of our own",
+      "text": "69 tools registered across two bridges. Operator-only job inspection verified from ChatGPT. First remotely initiated job remains to be tested."
+    },
+    {
+      "date": "2026-12-16",
+      "title": "Controlled execution commissioned",
+      "text": "An isolated local development job completed. Budget accounting and source-grounding issues identified for further testing."
+    },
+    {
+      "date": "2026-12-17",
+      "title": "The capability atlas begins",
+      "text": "A public, versioned record of what the system can do, with explicit limits and no live control surface."
+    }
+  ]
+}
