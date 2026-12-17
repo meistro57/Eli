@@ -1,6 +1,6 @@
 {
   "date": "2026-12-17",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "sections": [
     {
       "name": "Memory",
@@ -383,7 +383,7 @@
     {
       "name": "Execution",
       "title": "Build with boundaries",
-      "description": "Manage explicitly authorized, sandboxed development jobs. No self-granted authority.",
+      "description": "Manage sandboxed engineering jobs with single-use or revocable standing authorization. Inspect approved pinned source directly; no self-granted authority.",
       "tools": [
         {
           "id": "crush_job_admit",
@@ -414,11 +414,31 @@
           "id": "crush_job_resume",
           "description": "Resume with fresh authorization",
           "access": "operator"
+        },
+        {
+          "id": "crush_job_submit",
+          "description": "Submit a bounded job under an operator-issued standing grant",
+          "access": "operator"
+        },
+        {
+          "id": "crush_repo_files",
+          "description": "List approved pinned repository files under a source-export grant",
+          "access": "operator"
+        },
+        {
+          "id": "crush_repo_read",
+          "description": "Retrieve bounded, redacted source with line numbers",
+          "access": "operator"
         }
       ]
     }
   ],
   "milestones": [
+    {
+      "date": "2026-12-17",
+      "title": "Enhanced Ability v2: the pocket engineering bee",
+      "text": "239 controller regression tests passed on the Hive host. Direct approved source retrieval, path-scope rejection and standing-authorized job submission were demonstrated. The first standing-authorized DeepSeek Flash engineering review completed and its report was retrieved directly. Production changes and unrestricted shell access remain outside the grant."
+    },
     {
       "date": "2026-12-17",
       "title": "A workbench of our own",
