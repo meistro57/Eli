@@ -44,24 +44,35 @@ if(mode==='wave'){for(let s=0;s<2;s++){let x=W*(s?.76:.24),y=H*.58;for(let i=0;i
 if(mode==='network'){let pts=Array.from({length:25},(_,i)=>[cx+Math.cos(i*2.399+t*.08)*W*(.1+(i%8)*.045),cy+Math.sin(i*2.399-t*.07)*H*(.12+(i%7)*.05)]);for(let i=0;i<pts.length;i++){for(let j=i+1;j<pts.length;j++){let dist=Math.hypot(pts[i][0]-pts[j][0],pts[i][1]-pts[j][1]);if(dist<W*.16){ac.strokeStyle=tint(.25*(1-dist/(W*.16)));ac.beginPath();ac.moveTo(...pts[i]);ac.lineTo(...pts[j]);ac.stroke()}}ac.fillStyle=tint(.82);ac.beginPath();ac.arc(...pts[i],2.4*D,0,6.283);ac.fill()}}
 ac.restore()}
 function clearDust(restore=true){dustAt=Infinity;dustStart=Infinity;dustParticles=[];dustLast=0;dc.clearRect(0,0,W,H);stage.dataset.dust='';if(restore)$('title').style.opacity=''}
-function armDust(){if(states[idx].dust&&!black){if(!dustParticles.length)captureDust();if(dustParticles.length){dustAt=t+2.2;dustStart=Infinity;stage.dataset.dust='organized';drawOrganized()}if($('auto').checked)nextAuto=Math.max(nextAuto,performance.now()+13500)}}
+function armDust(){if(states[idx].dust&&!black){captureDust();if(dustParticles.length){dustAt=t+2.2;dustStart=Infinity;stage.dataset.dust='organized';drawOrganized()}if($('auto').checked)nextAuto=Math.max(nextAuto,performance.now()+13500)}}
 function captureDust(){
- const title=$('title'),r=title.getBoundingClientRect(),sr=stage.getBoundingClientRect(),cs=getComputedStyle(title),fontSize=parseFloat(cs.fontSize)||48;
+ const title=$('title'),cs=getComputedStyle(title);
+ // Render complete glyphs in their own generously padded bitmap, independent of stage layout and transition transforms.
+ const phrase=title.textContent.trim(),lines=W<560*D?['A space','to explore…']:[phrase],fontSize=160;
+ const source=document.createElement('canvas'),measure=source.getContext('2d');if(!measure)return;
+ const font='700 '+fontSize+'px '+cs.fontFamily;measure.font=font;
+ const metrics=lines.map(line=>measure.measureText(line)),pad=fontSize,leading=fontSize*1.24;
+ const width=Math.max(...metrics.map(m=>Math.max(m.width,(m.actualBoundingBoxLeft||0)+(m.actualBoundingBoxRight||0))));
+ source.width=Math.ceil(width+pad*2);source.height=Math.ceil(leading*lines.length+pad*2);
+ const sc=source.getContext('2d');sc.font=font;sc.textBaseline='alphabetic';sc.fillStyle='#fff';
+ lines.forEach((line,i)=>{const m=metrics[i],left=m.actualBoundingBoxLeft??0,right=m.actualBoundingBoxRight??m.width,asc=m.actualBoundingBoxAscent??fontSize,des=m.actualBoundingBoxDescent??fontSize*.3;
+ sc.fillText(line,(source.width-left-right)/2+left,pad+leading*(i+.5)+(asc-des)/2)});
+ // Crop to the measured ink, then scale the ENTIRE bitmap inside a safe stage rectangle.
+ const raw=sc.getImageData(0,0,source.width,source.height).data;
+ let left=source.width,top=source.height,right=-1,bottom=-1;
+ for(let y=0;y<source.height;y++)for(let x=0;x<source.width;x++)if(raw[(y*source.width+x)*4+3]>12){left=Math.min(left,x);right=Math.max(right,x);top=Math.min(top,y);bottom=Math.max(bottom,y)}
+ if(right<left){title.style.opacity='';return}
+ const sw=right-left+1,sh=bottom-top+1,scale=Math.min(W*.86/sw,H*.34/sh),tw=sw*scale,th=sh*scale;
  const mask=document.createElement('canvas');mask.width=W;mask.height=H;const mc=mask.getContext('2d',{willReadFrequently:true});if(!mc)return;
- mc.scale(D,D);mc.font=cs.fontWeight+' '+cs.fontSize+' '+cs.fontFamily;mc.textAlign='center';mc.textBaseline='alphabetic';if('letterSpacing' in mc)mc.letterSpacing=cs.letterSpacing;mc.fillStyle='#fff';
- const words=title.textContent.split(/\s+/),lines=[];let line='';const maxWidth=Math.min(r.width+2,sr.width*.94);
- for(const word of words){let next=line?line+' '+word:word;if(line&&mc.measureText(next).width>maxWidth){lines.push(line);line=word}else line=next}if(line)lines.push(line);
- const lh=Math.max(parseFloat(cs.lineHeight)||fontSize*1.17,fontSize*1.1),cy=r.top-sr.top+r.height/2,cx=r.left-sr.left+r.width/2;
- lines.forEach((l,i)=>{const m=mc.measureText(l),asc=m.actualBoundingBoxAscent??fontSize*.76,des=m.actualBoundingBoxDescent??fontSize*.24,baseline=cy+(i-(lines.length-1)/2)*lh+(asc-des)/2;mc.fillText(l,cx,baseline,maxWidth)});
- let pixels;try{pixels=mc.getImageData(0,0,W,H).data}catch{return}
- // Scan all ink, not the CSS line box: glyph overshoots, descenders and ellipses can extend beyond it.
+ mc.drawImage(source,left,top,sw,sh,(W-tw)/2,(H-th)/2,tw,th);
+ const pixels=mc.getImageData(0,0,W,H).data;
  let minX=W,maxX=-1,minY=H,maxY=-1,ink=0;
- for(let y=0;y<H;y++)for(let x=0;x<W;x++){if(pixels[(y*W+x)*4+3]>22){minX=Math.min(minX,x);maxX=Math.max(maxX,x);minY=Math.min(minY,y);maxY=Math.max(maxY,y);ink++}}
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++)if(pixels[(y*W+x)*4+3]>12){minX=Math.min(minX,x);maxX=Math.max(maxX,x);minY=Math.min(minY,y);maxY=Math.max(maxY,y);ink++}
  dustParticles=[];dustSize=[W,H];if(!ink){title.style.opacity='';dustAt=Infinity;dustStart=Infinity;return}
  // Every occupied sample cell gets a dot at its ink-weighted centroid. A thin serif cannot vanish simply because a grid point missed it.
- let step=Math.max(2,Math.floor(Math.sqrt(ink/7000)));const cells=[];
- for(let y=minY;y<=maxY;y+=step)for(let x=minX;x<=maxX;x+=step){let weight=0,xx=0,yy=0;for(let dy=0;dy<step&&y+dy<=maxY;dy++)for(let dx=0;dx<step&&x+dx<=maxX;dx++){let a=pixels[((y+dy)*W+x+dx)*4+3];if(a<=22)continue;weight+=a;xx+=(x+dx)*a;yy+=(y+dy)*a}if(weight)cells.push({x:xx/weight,y:yy/weight})}
- const cap=7200,ratio=Math.min(1,cap/cells.length);for(let i=0;i<cells.length;i++){if(ratio<1&&Math.floor((i+1)*ratio)===Math.floor(i*ratio))continue;const {x,y}=cells[i],random=Math.random();dustParticles.push({x,y,delay:1.2*(1-(x-minX)/Math.max(1,maxX-minX))+random*.65,vx:(22+random*67)*D,vy:(-12-Math.random()*36)*D,phase:Math.random()*Math.PI*2,r:(.72+Math.random()*1.05)*D,palette:random<.42?0:random<.72?1:2,weight:.5+random*.9})}
+ let step=Math.max(1,Math.ceil(Math.sqrt(ink/12500)));const cells=[];
+ for(let y=minY;y<=maxY;y+=step)for(let x=minX;x<=maxX;x+=step){let weight=0,xx=0,yy=0;for(let dy=0;dy<step&&y+dy<=maxY;dy++)for(let dx=0;dx<step&&x+dx<=maxX;dx++){let a=pixels[((y+dy)*W+x+dx)*4+3];if(a<=12)continue;weight+=a;xx+=(x+dx)*a;yy+=(y+dy)*a}if(weight)cells.push({x:xx/weight,y:yy/weight})}
+ const cap=12500,ratio=Math.min(1,cap/cells.length);for(let i=0;i<cells.length;i++){if(ratio<1&&Math.floor((i+1)*ratio)===Math.floor(i*ratio))continue;const {x,y}=cells[i],random=Math.random();dustParticles.push({x,y,delay:1.2*(1-(x-minX)/Math.max(1,maxX-minX))+random*.65,vx:(22+random*67)*D,vy:(-12-Math.random()*36)*D,phase:Math.random()*Math.PI*2,r:(.72+Math.random()*1.05)*D,palette:random<.42?0:random<.72?1:2,weight:.5+random*.9})}
  dustStart=Infinity;dustLast=t;title.style.opacity='0';stage.dataset.dust='organized';
 }
 
