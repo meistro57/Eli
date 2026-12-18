@@ -1,6 +1,6 @@
 {
   "date": "2026-12-17",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "sections": [
     {
       "name": "Memory",
@@ -434,6 +434,21 @@
     }
   ],
   "milestones": [
+    {
+      "date": "2026-12-18",
+      "title": "An optical workbench — and a telescope",
+      "text": "Light Bending gained movable converging and diverging lenses, mirrors, a projection screen, beam controls and an illustrative telescope eyepiece. Numerical ray tests verified focusing, two-mirror reflection and approximately 3× telescope magnification; moving the eyepiece increased angular spread. Browser interaction and calibrated optical imaging remain unverified."
+    },
+    {
+      "date": "2026-12-18",
+      "title": "Ten instruments, deeper rabbit holes",
+      "text": "The Laboratory expanded with Fourier epicycles, strange attractors and implicit-field sculpting. The fractal descent reaches exponent 80 using a fixed-point offset formulation; numerical and shader checks were performed. Living Patterns gained animated RGB colour mapping, and Echo Chamber gained movable objects, camera zoom and a frequency control in simulated Hertz. These are educational and artistic models, not calibrated instruments."
+    },
+    {
+      "date": "2026-12-18",
+      "title": "The Imagination Engine takes shape",
+      "text": "A browser-native procedural shot studio was added with two-layer composition, timed camera zoom, palette controls and image/video export interfaces. Export performance and live browser interaction remain to be verified. The Curiosity Engine animation was added to the public site."
+    },
     {
       "date": "2026-12-17",
       "title": "Enhanced Ability v2: the pocket engineering bee",
