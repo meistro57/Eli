@@ -349,8 +349,12 @@ $('continuity').onchange=()=>{if(trans){setProgress(1);finish()}clearDust();worl
 $('saveLook').onclick=()=>{const name=$('presetName').value.trim();if(!name||['__proto__','constructor','prototype'].includes(name)){ $('presetStatus').textContent='Enter a unique look name.';return}if(Object.keys(looks).length>=20&&!Object.hasOwn(looks,name)){ $('presetStatus').textContent='20-look limit reached; delete an old look.';return}looks[name]=Object.fromEntries(lookFields.map(id=>[id,$(id).type==='checkbox'?$(id).checked:$(id).value]));refreshLooks(name);$('presetStatus').textContent=persistLooks()?'Saved “'+name+'”.':'Saved for this session; browser storage unavailable.'};
 $('loadLook').onclick=()=>{const name=$('savedLooks').value,look=Object.hasOwn(looks,name)?looks[name]:null;if(!look){$('presetStatus').textContent='Choose a saved look first.';return}if(trans){setProgress(1);finish()}for(const id of lookFields){const el=$(id),v=look[id];if(el.type==='checkbox'&&typeof v==='boolean')el.checked=v;else if(typeof v==='string'&&el.tagName==='SELECT'&&Array.from(el.options).some(o=>o.value===v))el.value=v;else if(el.type==='range'&&Number.isFinite(Number(v)))el.value=String(clamp(Number(v),Number(el.min),Number(el.max)))}setPreset($('preset').value);setHue($('spectrum').value);for(const id of ['duration','dwell','cycleTime'])$(id).dispatchEvent(new Event('input'));clearDust();updateEffect();worldAt=t;refreshWorldControls();$('presetStatus').textContent='Loaded “'+name+'”.'};
 $('deleteLook').onclick=()=>{const name=$('savedLooks').value;if(!Object.hasOwn(looks,name))return;delete looks[name];refreshLooks();$('presetStatus').textContent=persistLooks()?'Deleted saved look.':'Removed from this session.'};
-init();for(let i=0;i<600;i++)step();updateEffect();stage.dataset.universe=String(activeWorld());stage.dataset.world=worldField();resize();refreshWorldControls();refreshLooks();setPaused(paused);updateTimeline();nextAuto=performance.now()+8000;nextCycle=performance.now()+12000;requestAnimationFrame(frame);
+init();for(let i=0;i<600;i++)step();updateEffect();stage.dataset.universe=String(activeWorld());stage.dataset.world=worldField();resize();refreshWorldControls();refreshLooks();
+const requestedField=new URLSearchParams(location.search).get('scene'),requestedIndex=sceneFields.indexOf(requestedField);
+if(requestedIndex>=0){$('auto').checked=false;applyScene(requestedIndex);armDust();}
+setPaused(paused);updateTimeline();nextAuto=performance.now()+8000;nextCycle=performance.now()+12000;requestAnimationFrame(frame);
 })();
 </script></body></html>
+
 
 
