@@ -7,7 +7,7 @@ const defs=[
 {name:'Gravity garden',desc:'Thousands of glowing bodies trace paths through a central force field and your pointer.',title:'Motion leaves a memory.',mechanism:'A soft central force, damping and tangential drift evolve particle positions over time. Pointer interaction adds attraction or repulsion. This is a stylized numerical model, not an N-body astronomical simulation.',prompt:'Drag to bend the swarm. Try negative pointer force, then change damping and trail persistence.',controls:[['Central force',0,3,.01,1.1],['Pointer force',-3,3,.01,1.8],['Damping',.95,.999,.001,.991],['Trail persistence',0,.97,.01,.88],['Camera zoom',.7,2.5,.05,1.3]]},
 {name:'Living patterns',desc:'An evolving chemical tapestry seeded by you, with spots, labyrinths and branching structures.',title:'Order emerges from local rules.',mechanism:'The Gray–Scott reaction-diffusion model evolves two concentration fields using discrete Laplacians and local reactions. No biological organism is simulated.',prompt:'Paint a seed with your pointer. Adjust feed and kill rates and watch new patterns emerge.',controls:[['Feed',.01,.085,.0005,.0367],['Kill',.035,.075,.0005,.0649],['Diffusion A',.1,1,.01,1],['Diffusion B',.05,.5,.01,.5]]},
 {name:'Resonance',desc:'Luminous interference bands fold into a continuously changing wave sculpture.',title:'Waves meet waves.',mechanism:'Three radial wave functions interfere. Phase, frequency and amplitude produce nodal lines and light bands; the colors are artistic mappings, not measured sound or electromagnetic fields.',prompt:'Move the wave source. Change frequency ratios to find symmetry, then break it.',controls:[['Frequency',2,35,.1,12],['Ratio',.3,3,.01,1.62],['Intensity',.2,2,.01,1.1],['Speed',0,2,.01,.7]]},
-{name:'Light bending',desc:'A beam meets a transparent slab. Explore reflection, refraction and dispersion.',title:'Light changes direction.',mechanism:'Snell’s law sets the transmitted angle at each interface. Fresnel reflectance is approximated for unpolarized light. The three colored rays use illustrative wavelength-dependent refractive indices.',prompt:'Drag vertically to steer the beam, or adjust incidence and refractive index. Watch the emerging rays become parallel to the incident beam.',controls:[['Incidence angle',-65,65,1,32],['Refractive index',1,2.2,.01,1.52],['Dispersion',0,.15,.005,.06],['Slab thickness',.12,.36,.01,.24]]},
+{name:'Light bending',desc:'A beam meets a transparent slab. Explore reflection, refraction and dispersion.',title:'Light changes direction.',mechanism:'Snell’s law sets the transmitted angle at each interface. Fresnel reflectance is approximated for unpolarized light. Seven spectral rays use illustrative wavelength-dependent refractive indices; bloom and traveling light pulses are artistic visualizations.',prompt:'Drag vertically to steer the beam, or adjust incidence and refractive index. Watch the emerging rays become parallel to the incident beam.',controls:[['Incidence angle',-65,65,1,32],['Refractive index',1,2.2,.01,1.52],['Dispersion',0,.15,.005,.06],['Slab thickness',.12,.36,.01,.24]]},
 {name:'Echo chamber',desc:'Watch pressure waves ripple, reflect off walls and scatter around a solid obstacle.',title:'Sound encounters matter.',mechanism:'A finite-difference 2D scalar wave equation with zero-normal-gradient reflecting boundaries models pressure waves. Obstacle boundaries reflect the field; damping represents losses. Spatial scale and time are illustrative, not calibrated acoustics.',prompt:'Tap or drag to move the source. Change frequency, damping and obstacle size. Reset clears the field. Warm and cool colors show opposite pressure phases.',controls:[['Frequency',.03,.23,.005,.095],['Damping',.001,.035,.001,.009],['Obstacle radius',0,.24,.01,.14],['Source strength',.1,1,.05,.65]]}
 ];
 const palettes=[[1,.55,.12],[.55,.36,1],[.12,.85,.95],[.97,.25,.46],[.75,1,.38]];
@@ -70,18 +70,35 @@ function stepChem(){const f=params[0],k=params[1],da=params[2],db=params[3];for(
 function renderChem(w,h){if(!paused)for(let k=0;k<(mobile?4:7);k++)stepChem();const hue=palettes[palette],data=img.data;for(let i=0;i<GN;i++){const v=Math.min(1,B[i]*3.5),edge=Math.pow(v,.65),j=i*4;data[j]=Math.min(255,8+edge*hue[0]*225+v*v*35);data[j+1]=Math.min(255,7+edge*hue[1]*225+v*v*35);data[j+2]=Math.min(255,16+edge*hue[2]*225+v*v*35);data[j+3]=255}gc.putImageData(img,0,0);ctx.imageSmoothingEnabled=true;ctx.drawImage(gridCanvas,0,0,w,h)}
 // Optics: air -> slab -> air, with reflected ray and dispersive transmitted rays.
 function renderOptics(w,h){
- ctx.fillStyle='#090812';ctx.fillRect(0,0,w,h);
- const a=params[0]*Math.PI/180,n=params[1],d=params[2],x1=w*.32,x2=x1+w*params[3],y1=h*.48;
- const sourceX=x1-Math.min(w*.25,h*.32/Math.max(.1,Math.abs(Math.tan(a)))),sourceY=y1-(x1-sourceX)*Math.tan(a);
- ctx.fillStyle='#7399c523';ctx.fillRect(x1,0,x2-x1,h);ctx.strokeStyle='#a6d8ff99';ctx.strokeRect(x1,.5,x2-x1,h-1);
- function line(x,y,X,Y,c,l=2){ctx.strokeStyle=c;ctx.lineWidth=l;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(X,Y);ctx.stroke()}
- ctx.setLineDash([5,6]);line(x1-w*.16,y1,x1+w*.16,y1,'#f6e9d277',1);ctx.setLineDash([]);
- line(sourceX,sourceY,x1,y1,'#fff0b5',3);
+ const u=Math.min(w,h),a=params[0]*Math.PI/180,n=params[1],d=params[2],x1=w*.31,x2=x1+w*params[3],y1=h*.46,t=time;
+ const len=Math.min(w*.26,h*.30/Math.max(.1,Math.abs(Math.tan(a)))),sx=x1-len,sy=y1-len*Math.tan(a);
+ const bg=ctx.createRadialGradient(w*.48,h*.45,0,w*.48,h*.45,Math.max(w,h)*.74);bg.addColorStop(0,'#24213d');bg.addColorStop(.45,'#100d22');bg.addColorStop(1,'#04050c');ctx.fillStyle=bg;ctx.fillRect(0,0,w,h);
+ function line(x,y,X,Y,c,l=1){ctx.strokeStyle=c;ctx.lineWidth=l;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(X,Y);ctx.stroke()}
+ function aura(x,y,r,color,alpha){if(r<=0)return;const g=ctx.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,color);g.addColorStop(1,'transparent');ctx.globalAlpha=alpha;ctx.fillStyle=g;ctx.fillRect(x-r,y-r,r*2,r*2);ctx.globalAlpha=1}
+ ctx.save();
+ // Deterministic floating dust, not random flicker.
+ for(let i=0;i<95;i++){const x=((i*137.508+t*(3+i%4))%1000)/1000*w,y=((i*271.83+Math.sin(t*.27+i)*24+1000)%1000)/1000*h;ctx.fillStyle='rgba(194,199,255,'+(.06+.10*(.5+.5*Math.sin(i+t*.5)))+')';ctx.fillRect(x,y,1+(i%13===0),1+(i%13===0))}
+ const glass=ctx.createLinearGradient(x1,0,x2,0);glass.addColorStop(0,'#a7cfff38');glass.addColorStop(.14,'#606cd019');glass.addColorStop(.55,'#251c5422');glass.addColorStop(.86,'#7cbbd41c');glass.addColorStop(1,'#c8e6ff44');ctx.fillStyle=glass;ctx.fillRect(x1,0,x2-x1,h);
+ ctx.globalCompositeOperation='screen';
+ for(const x of [x1,x2]){line(x,0,x,h,'#759cff22',u*.055);line(x,0,x,h,'#94cfff55',u*.012);line(x,0,x,h,'#e4efffa8',1.4)}
+ ctx.save();ctx.beginPath();ctx.rect(x1,0,x2-x1,h);ctx.clip();for(let i=0;i<5;i++){const x=x1+(x2-x1)*(i/4),yy=h*(.15+.08*Math.sin(t*.35+i));line(x,yy-h*.15,x+(x2-x1)*.35,yy+h*.48,'#a9ddff0c',u*.045)}ctx.restore();
+ function beam(x,y,X,Y,color,strength,phaseOffset){
+ if(strength<=0)return;ctx.save();ctx.globalAlpha=Math.min(1,strength);
+ for(const [width,alpha] of [[.07,.035],[.032,.09],[.012,.24],[.0035,.9]]){ctx.globalAlpha=Math.min(1,strength*alpha);line(x,y,X,Y,color,Math.max(1,u*width))}
+ ctx.globalAlpha=Math.min(.95,strength);line(x,y,X,Y,'#fff',Math.max(.7,u*.0018));
+ for(let k=0;k<4;k++){const p=((t*.33+k/4+phaseOffset)%1+1)%1; aura(x+(X-x)*p,y+(Y-y)*p,u*.018,color,Math.min(.9,strength*.65))}
+ ctx.restore();
+ }
  const b=Math.asin(Math.sin(a)/n),rs=((Math.cos(a)-n*Math.cos(b))/(Math.cos(a)+n*Math.cos(b)))**2,rp=((n*Math.cos(a)-Math.cos(b))/(n*Math.cos(a)+Math.cos(b)))**2,R=(rs+rp)/2;
- line(x1,y1,sourceX,y1+(x1-sourceX)*Math.tan(a),'rgba(255,220,140,'+Math.max(.08,Math.min(1,R*4))+')',2);
- const colors=['#ff7777','#8dffb4','#88b5ff'];
- for(let i=0;i<3;i++){const ni=Math.max(1,n+(i-1)*d),beta=Math.asin(Math.sin(a)/ni),y2=y1+(x2-x1)*Math.tan(beta);line(x1,y1,x2,y2,colors[i],2);line(x2,y2,w,y2+(w-x2)*Math.tan(a),colors[i],2)}
- ctx.fillStyle='#f6e9d2';ctx.font=Math.max(11,w*.017)+'px monospace';ctx.fillText('AIR',w*.06,h*.23);ctx.fillText('n = '+n.toFixed(2),x1+8,h*.23);ctx.fillText('AIR',Math.min(x2+10,w-45),h*.23);ctx.fillText('Incident '+params[0].toFixed(0)+'°  /  refracted '+(b*180/Math.PI).toFixed(1)+'°',w*.05,h*.82);ctx.fillText('Reflection '+(R*100).toFixed(1)+'%',w*.05,h*.87);
+ aura(sx,sy,u*.13,'#ffefb6',.25);aura(x1,y1,u*.13,'#d6e7ff',.28);
+ beam(sx,sy,x1,y1,'#fff1ce',1,0);
+ beam(x1,y1,sx,y1+len*Math.tan(a),'#ffdb95',Math.min(.8,R*2.5),.3);
+ // Parallel-sided glass: spectral rays emerge parallel, with different offsets.
+ const colors=['#ff294b','#ff8a30','#ffe64f','#51ff9a','#38e7ff','#597cff','#b86cff'];
+ for(let i=0;i<colors.length;i++){const ni=Math.max(1,n+(i/6-.5)*2*d),beta=Math.asin(Math.sin(a)/ni),y2=y1+(x2-x1)*Math.tan(beta),exitY=y2+(w-x2)*Math.tan(a);beam(x1,y1,x2,y2,colors[i],.58*(1-R),i*.13);beam(x2,y2,w,exitY,colors[i],.64*(1-R),i*.13+.3);aura(x2,y2,u*.065,colors[i],.13*(1-R))}
+ ctx.restore();
+ // Quiet instrument readout, leaving the optical field unobstructed.
+ ctx.fillStyle='#e8e8ffc9';ctx.font=Math.max(10,Math.min(14,w*.026))+'px monospace';ctx.fillText('INCIDENT '+params[0].toFixed(0)+'°  /  REFRACTED '+(b*180/Math.PI).toFixed(1)+'°',w*.055,h*.78);ctx.fillText('GLASS n '+n.toFixed(2)+'   /   REFLECTANCE '+(R*100).toFixed(1)+'%',w*.055,h*.82);
 }
 // Stable explicit wave stencil, Courant coefficient .24 < 0.5 in 2D.
 const EW=160,EH=100,EN=EW*EH;let ep=new Float32Array(EN),ec=new Float32Array(EN),en=new Float32Array(EN),solid=new Uint8Array(EN),esx=.2,esy=.48,phase=0,oldRadius=-1;
