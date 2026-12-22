@@ -70,7 +70,7 @@ kbd{font:500 14px "JetBrains Mono",monospace;background:var(--comb);border:1px s
    <div><dt>Bonus</dt><dd id="sMult">1x</dd></div>
    <div><dt>Best</dt><dd id="sBest">0</dd></div><div><dt>Hive</dt><dd id="sHive">0/5</dd></div>
   </dl>
-  <a class="lab-back" href="./lab.html">← Back to Eli’s Laboratory</a><span class="arcade-version" title="Hive Kick, gravity well and honey ramp">v1.1.0</span>
+  <a class="lab-back" href="./lab.html">← Back to Eli’s Laboratory</a><span class="arcade-version" title="Animated end-of-ball bonus and ball feed">v1.2.0</span>
  </section>
  <section class="table" id="stage">
   <canvas id="cv" role="img" aria-label="Pinball playfield with honeycomb bumpers, targets and two flippers"></canvas>
@@ -97,7 +97,7 @@ const RULES=[
  ["Hive kick multiball","Smack the central hive five times: three balls erupt, the quantum well awakens and flowers pay jackpots. H-I-V-E drop targets also unlock the queen."],
  ["Honey ramp","Shoot upward through the glowing amber ramp entrance on the right. Ride the elevated track for 5,000 points and activate the violet gravity well."],
  ["Honey flow","Bumpers and flowers fill the comb. Fill all 18 cells for double scoring, plus an extra ball the first time."],
- ["Bonus multiplier","Light all three B-E-E lanes up top. Flipping moves the lit lanes."],
+ ["Bonus multiplier","Light all three B-E-E lanes up top. Flipping moves the lit lanes. End-of-ball bonus: 1,000 plus 500 per lit comb cell, multiplied by your bonus multiplier."],
  ["Ball saver","Drain in the first 10 seconds and the ball comes back."],
  ["Tilt","Three quick nudges are fine. The fourth kills the flippers."]];
 const rules=RULES.map(r=>`<li><b>${r[0]}.</b> ${r[1]}</li>`).join('');
@@ -144,7 +144,7 @@ const cells=[];{const s=27,h=s*Math.sqrt(3);
 const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
 let S,balls=[],now=0,paused=false,shake=0,pops=[],parts=[],rings=[],pull=0,pulling=false,msgText='',msgT=0,shown=0;
 let best=0;try{best=+localStorage.getItem('hivePinballBest')||0}catch{}
-const fresh=()=>({mode:'attract',score:0,ball:1,mult:1,pollen:0,open:false,swarm:false,flow:0,save:0,armed:true,q:[],tiltN:0,tilt:false,extra:0,gotExtra:false,next:0,hiveHits:0,hiveFlash:0,wellUntil:0,rampTrips:0,rampFlash:0});
+const fresh=()=>({mode:'attract',score:0,ball:1,mult:1,pollen:0,open:false,swarm:false,flow:0,save:0,armed:true,q:[],tiltN:0,tilt:false,extra:0,gotExtra:false,next:0,bonus:null,hiveHits:0,hiveFlash:0,wellUntil:0,rampTrips:0,rampFlash:0});
 S=fresh();
 const fmt=n=>Math.round(n).toLocaleString('en-US');
 function say(t,s=2){msgText=t;msgT=now+s}
@@ -181,13 +181,27 @@ function drained(b){balls.splice(balls.indexOf(b),1);snd('drain');
  if(S.swarm&&alive<=1){S.swarm=false;flowers.forEach(f=>f.lit=false);if(alive)say('Swarm settled. Wake the hive again',3)}
  if(!alive)endBall()}
 function endBall(){
- const bonus=S.tilt?0:cells.filter(c=>c.f).length*500*S.mult+S.mult*1000;S.score+=bonus;S.mode='between';S.next=now+2;
- say(S.tilt?'Tilt. No bonus':'Bonus '+fmt(bonus),2.5)}
+ if(S.mode!=='play')return;
+ const base=1000+cells.filter(c=>c.f).length*500,total=S.tilt?0:base*S.mult;
+ S.mode='between';release();shown=S.score;
+ const ticks=total?Math.min(24,Math.max(8,total/500)):0,duration=total?2.25:0;
+ S.bonus={base,mult:S.mult,total,paid:0,tick:0,ticks,begin:now+.45,duration,done:false};
+ S.next=S.bonus.begin+duration+(total?.85:1.05);
+ say(S.tilt?'Tilt — bonus forfeited':'Collecting end-of-ball bonus',4)}
+function advanceBonus(){
+ const b=S.bonus;if(!b||b.done||now<b.begin)return;
+ const p=b.duration?Math.min(1,(now-b.begin)/b.duration):1;
+ const tick=Math.floor(b.ticks*(.5*p+.5*p*p)+1e-8);
+ if(tick>b.tick){const amount=tick===b.ticks?b.total:Math.floor(b.total*tick/b.ticks/100)*100;
+ S.score+=amount-b.paid;b.paid=amount;b.tick=tick;snd('count'+Math.min(11,Math.floor(12*tick/b.ticks)));
+ if(tick%3===0&&!calm)burst(Q.x,Q.y-65,4,'#ffd27a')}
+ if(p>=1){b.done=true;if(b.total){snd('bonusDone');shock(Q.x,Q.y,'#ffd27a');burst(Q.x,Q.y,32,'#ffd27a');say('Bonus collected: '+fmt(b.total),1)}}
+}
 function nextBall(){
  if(S.extra){S.extra--;say('Same bee flies again',3)}
  else if(S.ball>=3){over();return}
  else{S.ball++;say('Ball '+S.ball+'. Hold and release to launch',5)}
- S.mode='play';S.tilt=false;S.tiltN=0;S.mult=1;S.armed=true;S.save=0;S.swarm=false;S.wellUntil=0;flowers.forEach(f=>f.lit=false);lanes.forEach(l=>l.lit=false);spawn(false)}
+ S.mode='play';S.bonus=null;S.tilt=false;S.tiltN=0;S.mult=1;S.armed=true;S.save=0;S.swarm=false;S.wellUntil=0;flowers.forEach(f=>f.lit=false);lanes.forEach(l=>l.lit=false);spawn(false);balls[balls.length-1].y=825;snd('feed')}
 function over(){S.mode='over';const rec=S.score>best;if(rec){best=S.score;try{localStorage.setItem('hivePinballBest',best)}catch{}}
  say('Game over',999);$('cardTitle').textContent=rec?'New best':'Game over';$('cardText').textContent=fmt(S.score)+(rec?' points. The hive is impressed.':' points. Best is '+fmt(best)+'.');$('startBtn').textContent='Play again';$('startCard').hidden=false;snd(rec?'big':'over')}
 function nudge(){if(S.mode!=='play'||S.tilt||paused)return;S.tiltN++;const k=Math.random()<.5?-1:1;
@@ -252,7 +266,7 @@ function step(dt){
  for(const b of [...balls]){stepBall(b,dt);if(b.y>948&&!b.lane)drained(b);else if(!(b.x>0&&b.x<W&&b.y>-20&&b.y<H+30)){b.x=249;b.y=200;b.vx=b.vy=0;b.lane=false}}
  if(spin.w){spin.a+=spin.w*dt;spin.acc+=Math.abs(spin.w*dt);spin.w*=1-1.1*dt;if(Math.abs(spin.w)<1.2)spin.w=0;if(spin.acc>Math.PI){spin.acc-=Math.PI;add(100);snd('spin')}}
  if(S.q.length&&S.q[0]<=now&&!balls.some(b=>b.lane)){S.q.shift();spawn(true)}
- if(S.mode==='between'&&now>=S.next)nextBall();
+ if(S.mode==='between'){advanceBonus();if(now>=S.next&&S.bonus?.done)nextBall()}
  S.tiltN=Math.max(0,S.tiltN-dt*.45*(S.tilt?0:1));S.hiveFlash=Math.max(0,S.hiveFlash-dt*2);S.rampFlash=Math.max(0,S.rampFlash-dt*1.2);
 }
 
@@ -265,6 +279,9 @@ const SND={flip:[[150,60,.05,'square',.12]],flop:[[90,50,.04,'square',.05]],bump
  open:[[523,523,.09,'triangle',.24],[659,659,.09,'triangle',.24,.08],[988,988,.22,'triangle',.24,.16]],big:[[523,523,.1,'sawtooth',.1],[659,659,.1,'sawtooth',.1,.09],[784,784,.1,'sawtooth',.1,.18],[1047,1047,.4,'triangle',.28,.27],[180,240,.7,'sawtooth',.06]]};
 SND.ramp=[[180,400,.2,'triangle',.23],[440,880,.2,'sine',.22,.15],[880,1320,.2,'sine',.18,.3]];
 SND.hive=[[70,130,.6,'triangle',.3],[262,392,.18,'sawtooth',.13],[392,523,.18,'sawtooth',.13,.15],[523,784,.2,'triangle',.24,.3],[784,1047,.5,'triangle',.28,.48]];
+for(let i=0;i<12;i++){const f=330*2**(i/12);SND['count'+i]=[[f,f*1.035,.085,'triangle',.22],[f*2,f*1.94,.055,'sine',.085]]}
+SND.bonusDone=[[660,660,.12,'triangle',.24],[880,880,.12,'triangle',.25,.10],[1320,1320,.35,'triangle',.25,.20]];
+SND.feed=[[240,78,.16,'triangle',.27],[95,60,.09,'square',.08,.12],[190,140,.08,'triangle',.18,.20]];
 function soundUI(){const b=$('soundBtn'),active=!mute&&ac?.state==='running';b.textContent=!SoundContext?'Sound unavailable':mute?'Sound off':active?'Sound on':'Enable sound';b.setAttribute('aria-pressed',String(active));b.disabled=!SoundContext;b.title=active?'Tap to mute; tap again for a test chime':mute?'Tap to enable and test sound':'Tap to unlock browser audio'}
 function snd(k){if(mute||!SND[k])return;if(!ac||ac.state!=='running'){if(k==='start'||k==='launch')pendingSound=k;return}const t=ac.currentTime;if(t-(last[k]??-Infinity)<.045)return;last[k]=t;
  for(const [a,z,d,type,g,at=0] of SND[k]){const o=ac.createOscillator(),v=ac.createGain(),s=t+at+.008;o.type=type;o.frequency.setValueAtTime(a,s);o.frequency.exponentialRampToValueAtTime(z,s+d);v.gain.setValueAtTime(g*.85,s);v.gain.exponentialRampToValueAtTime(.001,s+d);o.connect(v).connect(ac.destination);o.start(s);o.stop(s+d);o.onended=()=>{o.disconnect();v.disconnect()}}}
@@ -405,10 +422,24 @@ function draw(dt){
  parts=parts.filter(p=>(p.t+=dt)<p.l);for(const p of parts){p.vy+=500*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;c.globalAlpha=1-p.t/p.l;c.fillStyle=p.c;hex(c,p.x,p.y,4);c.fill()}
  pops=pops.filter(p=>(p.t+=dt)<(p.big?1.5:.8));for(const p of pops){c.globalAlpha=Math.min(1,2-p.t*(p.big?1.33:2.5));c.font=`800 ${p.big?30:17}px Fraunces,serif`;c.textAlign='center';c.textBaseline='middle';c.lineWidth=4;c.lineJoin='round';c.strokeStyle='#1d1005';c.strokeText(p.s,p.x,p.y-p.t*34);c.fillStyle=p.big?'#ffd27a':'#fff';c.fillText(p.s,p.x,p.y-p.t*34)}
  c.globalAlpha=1;
- if(S.tilt||paused){c.fillStyle='rgba(18,12,7,.55)';c.fillRect(-10,-10,W+20,H+20);text(c,S.tilt?'Tilt':'Paused',249,440,'800 64px Fraunces,serif','#ffd27a')}
+ if(S.mode==='between'&&S.bonus)drawBonus();
+ if(paused||(S.tilt&&S.mode!=='between')){c.fillStyle='rgba(18,12,7,.55)';c.fillRect(-10,-10,W+20,H+20);text(c,paused?'Paused':'Tilt',249,440,'800 64px Fraunces,serif','#ffd27a')}
+}
+function drawBonus(){
+ const b=S.bonus,x=249,y=420,w=390,h=270,p=b.total?b.paid/b.total:0;
+ c.save();c.fillStyle='rgba(12,7,3,.64)';c.fillRect(0,0,W,H);
+ c.fillStyle='#160e08';c.strokeStyle=b.done?'#ffd27a':'#bd8a44';c.lineWidth=3;
+ c.beginPath();c.roundRect(x-w/2,y-h/2,w,h,18);c.fill();c.stroke();
+ text(c,'END OF BALL',x,y-101,'700 19px Inter,sans-serif','#b9a0ff');
+ text(c,S.tilt?'TILT — NO BONUS':'HONEY BONUS',x,y-60,'800 29px Fraunces,serif','#ffd27a');
+ text(c,S.tilt?'Bonus forfeited':fmt(b.base)+' × '+b.mult,x,y-22,'600 22px Inter,sans-serif','#f6e9d2');
+ text(c,'+'+fmt(b.paid),x,y+32,'700 46px "JetBrains Mono",monospace','#ffd27a');
+ c.fillStyle='#382619';c.fillRect(x-150,y+77,300,9);c.fillStyle='#ffd27a';c.fillRect(x-150,y+77,300*p,9);
+ text(c,b.done?(S.ball>=3&&!S.extra?'FINAL SCORE':'NEXT BALL'):'COUNTING BONUS',x,y+110,'700 17px Inter,sans-serif','#b9a0ff');
+ c.restore()
 }
 const setT=(el,t)=>{if(el.textContent!==t)el.textContent=t};
-function hud(){shown+=(S.score-shown)*.25;if(S.score-shown<5)shown=S.score;setT($('score'),fmt(shown));
+function hud(){if(S.mode==='between')shown=S.score;else{shown+=(S.score-shown)*.25;if(S.score-shown<5)shown=S.score;}setT($('score'),fmt(shown));
  let m=msgT>now?msgText:S.mode==='attract'?'Press start':S.swarm?'Swarm! Hit the flowers':S.flow>now?'Honey flow, double score: '+Math.ceil(S.flow-now):waiting()?'Hold and release to launch':S.open?"Shoot the queen's cell":'Spell HIVE, fill the comb';setT($('msg'),m);
  setT($('sBall'),S.ball+' of 3'+(S.extra?' +'+S.extra:''));setT($('sMult'),S.mult+'x');setT($('sBest'),fmt(Math.max(best,S.score)));setT($('sHive'),S.swarm?'AWAKE':S.hiveHits+'/'+HIVE_GOAL)}
 function size(){const s=$('stage').parentElement,wide=innerWidth>=960,availH=wide?innerHeight-32:$('stage').clientHeight,availW=wide?innerWidth-560:s.clientWidth-16;
@@ -441,7 +472,7 @@ $('helpClose').onclick=()=>{$('helpCard').hidden=true;$('startCard').hidden=card
 function boot(d){if(d&&d.score!=null&&d.mode==='play'){start();S.score=shown=d.score;S.ball=d.ball;S.mult=d.mult;S.pollen=d.pollen;S.gotExtra=d.gotExtra;S.extra=d.extra;pollen(0);drops.forEach((o,i)=>o.down=!!d.drops?.[i]);S.open=!!d.open}
  size();new ResizeObserver(size).observe($('stage').parentElement);document.fonts?.ready.then(drawBase);requestAnimationFrame(frame)}
 const hot=window.claude?.hot;
-hot?.snapshot?.(()=>({mode:S.mode==='between'?'play':S.mode,score:S.score,ball:S.ball,mult:S.mult,pollen:S.pollen,gotExtra:S.gotExtra,extra:S.extra,open:S.open,drops:drops.map(d=>d.down)}));
+hot?.snapshot?.(()=>({mode:S.mode==='between'?'play':S.mode,score:S.score+(S.mode==='between'&&S.bonus?S.bonus.total-S.bonus.paid:0),ball:S.ball,mult:S.mult,pollen:S.pollen,gotExtra:S.gotExtra,extra:S.extra,open:S.open,drops:drops.map(d=>d.down)}));
 if(hot?.ready)hot.ready(boot);else boot(hot?.data);
 </script>
 </body>
