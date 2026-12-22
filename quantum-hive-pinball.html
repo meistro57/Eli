@@ -61,7 +61,7 @@ kbd{font:500 14px "JetBrains Mono",monospace;background:var(--comb);border:1px s
   <div class="dmd"><span id="score">0</span><span id="msg" role="status">Press start</span></div>
   <div class="btns">
    <button id="nudgeBtn" type="button">Nudge</button>
-   <button id="soundBtn" type="button" aria-pressed="true">Sound on</button>
+   <button id="soundBtn" type="button" aria-pressed="false">Enable sound</button>
    <button id="helpBtn" type="button" aria-label="How to play">?</button>
   </div>
   <dl class="stats">
@@ -235,14 +235,23 @@ function step(dt){
 }
 
 /* ---------- sound ---------- */
-let ac=null,mute=false,last={};
+let ac=null,mute=false,last={},audioReady=null,pendingSound=null;
+const SoundContext=window.AudioContext||window.webkitAudioContext;
 const SND={flip:[[150,60,.05,'square',.12]],flop:[[90,50,.04,'square',.05]],bump:[[520,170,.13,'triangle',.4],[1040,700,.07,'sine',.12]],sling:[[320,120,.09,'sawtooth',.13]],tick:[[1900,1300,.02,'sine',.05]],
  drop:[[260,130,.12,'square',.14],[880,880,.1,'sine',.12,.05]],flower:[[660,990,.14,'sine',.25]],lane:[[880,1175,.1,'sine',.22]],spin:[[1300,900,.03,'square',.05]],launch:[[90,420,.22,'sawtooth',.14]],nudge:[[70,40,.12,'triangle',.4]],
  drain:[[330,70,.5,'triangle',.28]],over:[[392,392,.18,'triangle',.25],[311,311,.18,'triangle',.25,.2],[220,200,.5,'triangle',.28,.4]],start:[[392,392,.1,'triangle',.25],[523,523,.1,'triangle',.25,.1],[784,784,.25,'triangle',.25,.2]],
  open:[[523,523,.09,'triangle',.24],[659,659,.09,'triangle',.24,.08],[988,988,.22,'triangle',.24,.16]],big:[[523,523,.1,'sawtooth',.1],[659,659,.1,'sawtooth',.1,.09],[784,784,.1,'sawtooth',.1,.18],[1047,1047,.4,'triangle',.28,.27],[180,240,.7,'sawtooth',.06]]};
-function snd(k){if(mute||!ac||ac.state!=='running')return;const t=ac.currentTime;if(t-(last[k]||0)<.045)return;last[k]=t;
- for(const [a,z,d,type,g,at=0] of SND[k]){const o=ac.createOscillator(),v=ac.createGain(),s=t+at;o.type=type;o.frequency.setValueAtTime(a,s);o.frequency.exponentialRampToValueAtTime(z,s+d);v.gain.setValueAtTime(g*.6,s);v.gain.exponentialRampToValueAtTime(.001,s+d);o.connect(v).connect(ac.destination);o.start(s);o.stop(s+d)}}
-function wake(){try{ac??=new (window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume().catch(()=>{})}catch{}}
+function soundUI(){const b=$('soundBtn'),active=!mute&&ac?.state==='running';b.textContent=!SoundContext?'Sound unavailable':mute?'Sound off':active?'Sound on':'Enable sound';b.setAttribute('aria-pressed',String(active));b.disabled=!SoundContext;b.title=active?'Tap to mute; tap again for a test chime':mute?'Tap to enable and test sound':'Tap to unlock browser audio'}
+function snd(k){if(mute||!SND[k])return;if(!ac||ac.state!=='running'){if(k==='start'||k==='launch')pendingSound=k;return}const t=ac.currentTime;if(t-(last[k]??-Infinity)<.045)return;last[k]=t;
+ for(const [a,z,d,type,g,at=0] of SND[k]){const o=ac.createOscillator(),v=ac.createGain(),s=t+at+.008;o.type=type;o.frequency.setValueAtTime(a,s);o.frequency.exponentialRampToValueAtTime(z,s+d);v.gain.setValueAtTime(g*.85,s);v.gain.exponentialRampToValueAtTime(.001,s+d);o.connect(v).connect(ac.destination);o.start(s);o.stop(s+d);o.onended=()=>{o.disconnect();v.disconnect()}}}
+function wake(){if(mute||!SoundContext)return Promise.resolve(false);try{
+ if(!ac||ac.state==='closed'){ac=new SoundContext();last={};ac.onstatechange=soundUI}
+ if(ac.state==='running'){soundUI();if(pendingSound){const k=pendingSound;pendingSound=null;snd(k)}return Promise.resolve(true)}
+ // Call resume directly inside a trusted click, key or touch release.
+ if(!audioReady){audioReady=ac.resume().then(()=>{soundUI();if(ac.state!=='running')return false;if(pendingSound){const k=pendingSound;pendingSound=null;snd(k)}return true}).catch(()=>{soundUI();return false}).finally(()=>{audioReady=null})}
+ return audioReady
+ }catch{soundUI();return Promise.resolve(false)}}
+soundUI();
 
 /* ---------- drawing ---------- */
 const cv=$('cv'),c=cv.getContext('2d');let K=1,base=document.createElement('canvas');
@@ -365,7 +374,7 @@ function frame(t){const dt=Math.min(.033,(t-prev)/1000||0);prev=t;if(!paused){ac
 const ptr=new Map();
 cv.addEventListener('pointerdown',e=>{e.preventDefault();wake();if(paused&&$('helpCard').hidden){pause(false);return}
  const r=cv.getBoundingClientRect(),i=e.clientX-r.left>r.width/2?1:0;try{cv.setPointerCapture(e.pointerId)}catch{}ptr.set(e.pointerId,i);if(i&&waiting())plunge(true);else flip(i,true)});
-const up=e=>{const i=ptr.get(e.pointerId);if(i==null)return;ptr.delete(e.pointerId);if(i)plunge(false);if(![...ptr.values()].includes(i))flip(i,false)};
+const up=e=>{wake();const i=ptr.get(e.pointerId);if(i==null)return;ptr.delete(e.pointerId);if(i)plunge(false);if(![...ptr.values()].includes(i))flip(i,false)};
 cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);cv.addEventListener('contextmenu',e=>e.preventDefault());
 const KEY={ArrowLeft:0,KeyZ:0,KeyA:0,ShiftLeft:0,ArrowRight:1,Slash:1,KeyD:1,ShiftRight:1,Space:'p',ArrowDown:'p',ArrowUp:'n',KeyN:'n',KeyP:'z'};
 addEventListener('keydown',e=>{const k=KEY[e.code];if(k==null||e.ctrlKey||e.metaKey||e.altKey)return;if(e.target.closest?.('button')&&e.code==='Space')return;e.preventDefault();if(e.repeat)return;wake();
@@ -376,8 +385,8 @@ function release(){flip(0,false);flip(1,false);ptr.clear();pulling=false;pull=0}
 function pause(v){if(v&&S.mode!=='play'&&S.mode!=='between')return;paused=v;if(v)release()}
 addEventListener('blur',release);document.addEventListener('visibilitychange',()=>{if(document.hidden)pause(true)});
 $('startBtn').onclick=()=>{wake();start()};
-$('nudgeBtn').onclick=e=>{nudge();e.currentTarget.blur()};
-$('soundBtn').onclick=e=>{mute=!mute;wake();e.currentTarget.textContent=mute?'Sound off':'Sound on';e.currentTarget.setAttribute('aria-pressed',!mute);e.currentTarget.blur()};
+$('nudgeBtn').onclick=e=>{wake();nudge();e.currentTarget.blur()};
+$('soundBtn').onclick=e=>{if(!mute&&ac?.state==='running'){mute=true;pendingSound=null;soundUI()}else{mute=false;pendingSound='start';wake();soundUI()}e.currentTarget.blur()};
 let cardWas=true;
 $('helpBtn').onclick=()=>{if(!$('helpCard').hidden)return;cardWas=$('startCard').hidden;$('startCard').hidden=true;$('helpCard').hidden=false;pause(true)};
 $('helpClose').onclick=()=>{$('helpCard').hidden=true;$('startCard').hidden=cardWas;pause(false)};
