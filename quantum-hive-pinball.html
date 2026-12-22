@@ -31,6 +31,7 @@ button:focus-visible{outline:3px solid var(--violet);outline-offset:2px}
 .stats{grid-column:1/-1;display:flex;justify-content:space-between;gap:10px;margin:0;font-size:14px;color:var(--dim)}
 .stats div{display:flex;gap:5px}.stats dt,.stats dd{margin:0}.stats dd{color:var(--wax);font-weight:600;font-variant-numeric:tabular-nums}
 .lab-back{grid-column:1/-1;justify-self:start;color:var(--gold);font:600 13px Inter,system-ui,sans-serif;text-decoration:none;padding:3px 0}.lab-back:hover{text-decoration:underline}.lab-back:focus-visible{outline:2px solid var(--violet);outline-offset:3px}@media(max-width:959px){.lab-back{order:3}}
+.arcade-version{grid-column:1/-1;color:var(--dim);font:11px "JetBrains Mono",monospace;justify-self:start;margin-top:-4px}@media(max-width:959px){.arcade-version{grid-column:1/-1;order:4;justify-self:end;margin-top:-16px}.stats{flex-wrap:wrap;gap:4px 9px}.lab-back{max-width:78%}}
 .how{display:none}
 .table{grid-area:table;position:relative;display:grid;place-items:center}
 canvas{display:block;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;border-radius:14px}
@@ -67,9 +68,9 @@ kbd{font:500 14px "JetBrains Mono",monospace;background:var(--comb);border:1px s
   <dl class="stats">
    <div><dt>Ball</dt><dd id="sBall">1 of 3</dd></div>
    <div><dt>Bonus</dt><dd id="sMult">1x</dd></div>
-   <div><dt>Best</dt><dd id="sBest">0</dd></div>
+   <div><dt>Best</dt><dd id="sBest">0</dd></div><div><dt>Hive</dt><dd id="sHive">0/5</dd></div>
   </dl>
-  <a class="lab-back" href="./lab.html">← Back to Eli’s Laboratory</a>
+  <a class="lab-back" href="./lab.html">← Back to Eli’s Laboratory</a><span class="arcade-version" title="Hive Kick, gravity well and honey ramp">v1.1.0</span>
  </section>
  <section class="table" id="stage">
   <canvas id="cv" role="img" aria-label="Pinball playfield with honeycomb bumpers, targets and two flippers"></canvas>
@@ -93,7 +94,8 @@ kbd{font:500 14px "JetBrains Mono",monospace;background:var(--comb);border:1px s
 "use strict";
 const $=i=>document.getElementById(i), TAU=Math.PI*2;
 const RULES=[
- ["Swarm multiball","Knock down H-I-V-E on the left, then shoot the queen's cell in the middle. Three balls, and flowers pay jackpots."],
+ ["Hive kick multiball","Smack the central hive five times: three balls erupt, the quantum well awakens and flowers pay jackpots. H-I-V-E drop targets also unlock the queen."],
+ ["Honey ramp","Shoot upward through the glowing amber ramp entrance on the right. Ride the elevated track for 5,000 points and activate the violet gravity well."],
  ["Honey flow","Bumpers and flowers fill the comb. Fill all 18 cells for double scoring, plus an extra ball the first time."],
  ["Bonus multiplier","Light all three B-E-E lanes up top. Flipping moves the lit lanes."],
  ["Ball saver","Drain in the first 10 seconds and the ball comes back."],
@@ -128,7 +130,10 @@ const drops=[...'HIVE'].map((l,i)=>({l,y:414+i*34,down:false,t:0}));
 const flowers=[440,481,522].map(y=>({x:458,y,r:14,t:0,lit:false}));
 const lanes=[...'BEE'].map((l,i)=>({l,x:203+i*46,y:127,lit:false,t:0,in:null}));
 const spin={x:47,y:300,a:0,w:0,acc:0};
-const Q={x:249,y:560};
+const Q={x:249,y:560},HIVE_GOAL=5,HIVE_RADIUS=27;
+const RAMP={entry:{x:365,y:660},c1:{x:434,y:515},c2:{x:423,y:215},exit:{x:354,y:182},seconds:1.05};
+function rampPoint(t){const u=1-t,a=RAMP.entry,b=RAMP.c1,d=RAMP.c2,e=RAMP.exit;return {x:u*u*u*a.x+3*u*u*t*b.x+3*u*t*t*d.x+t*t*t*e.x,y:u*u*u*a.y+3*u*u*t*b.y+3*u*t*t*d.y+t*t*t*e.y}}
+function rampTrace(g){g.beginPath();g.moveTo(RAMP.entry.x,RAMP.entry.y);g.bezierCurveTo(RAMP.c1.x,RAMP.c1.y,RAMP.c2.x,RAMP.c2.y,RAMP.exit.x,RAMP.exit.y)}
 const flips=[{px:160,py:850,d:1},{px:338,py:850,d:-1}].map(f=>({...f,a:.5,w:0,on:false}));
 const FL=76;
 const cells=[];{const s=27,h=s*Math.sqrt(3);
@@ -137,16 +142,16 @@ const cells=[];{const s=27,h=s*Math.sqrt(3);
 
 /* ---------- game state ---------- */
 const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
-let S,balls=[],now=0,paused=false,shake=0,pops=[],parts=[],pull=0,pulling=false,msgText='',msgT=0,shown=0;
+let S,balls=[],now=0,paused=false,shake=0,pops=[],parts=[],rings=[],pull=0,pulling=false,msgText='',msgT=0,shown=0;
 let best=0;try{best=+localStorage.getItem('hivePinballBest')||0}catch{}
-const fresh=()=>({mode:'attract',score:0,ball:1,mult:1,pollen:0,open:false,swarm:false,flow:0,save:0,armed:true,q:[],tiltN:0,tilt:false,extra:0,gotExtra:false,next:0});
+const fresh=()=>({mode:'attract',score:0,ball:1,mult:1,pollen:0,open:false,swarm:false,flow:0,save:0,armed:true,q:[],tiltN:0,tilt:false,extra:0,gotExtra:false,next:0,hiveHits:0,hiveFlash:0,wellUntil:0,rampTrips:0,rampFlash:0});
 S=fresh();
 const fmt=n=>Math.round(n).toLocaleString('en-US');
 function say(t,s=2){msgText=t;msgT=now+s}
 function add(p,x,y,big){if(S.mode!=='play'||S.tilt)return;const v=p*(S.flow>now?2:1);S.score+=v;if(x!=null&&(big||pops.length<14))pops.push({x,y,t:0,s:fmt(v),big})}
-function burst(x,y,n,c){if(calm)n=Math.min(n,4);for(let i=0;i<n&&parts.length<140;i++){const a=Math.random()*TAU,v=60+Math.random()*220;parts.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-60,t:0,l:.4+Math.random()*.5,c})}}
+function burst(x,y,n,c){if(calm)n=Math.min(n,4);for(let i=0;i<n&&parts.length<220;i++){const a=Math.random()*TAU,v=60+Math.random()*220;parts.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-60,t:0,l:.4+Math.random()*.5,c})}}
 function spawn(auto){balls.push({x:501,y:880,vx:0,vy:0,lane:true,auto:auto?.5:null,held:0,still:0,trail:[]})}
-function start(){S=fresh();S.mode='play';balls=[];shown=0;resetFeatures();spawn(false);$('startCard').hidden=true;say('Hold right side or Space to launch',6);snd('start');document.activeElement?.blur?.()}
+function start(){S=fresh();S.mode='play';balls=[];rings=[];parts=[];pops=[];shown=0;resetFeatures();spawn(false);$('startCard').hidden=true;say('Hold right side or Space to launch',6);snd('start');document.activeElement?.blur?.()}
 function resetFeatures(){drops.forEach(d=>d.down=false);cells.forEach(c=>c.f=0);lanes.forEach(l=>l.lit=false);flowers.forEach(f=>f.lit=false)}
 function pollen(n){if(S.mode!=='play'||S.tilt)return;S.pollen+=n;const full=Math.min(18,S.pollen/2|0);
  cells.forEach((c,i)=>{if(i<full&&!c.f){c.f=1;c.t=1}});
@@ -154,12 +159,26 @@ function pollen(n){if(S.mode!=='play'||S.tilt)return;S.pollen+=n;const full=Math
   if(!S.gotExtra){S.gotExtra=true;S.extra++;say('Comb full! Extra ball and double scoring',4)}else say('Honey flow! Double scoring',4);snd('big')}}
 function hitDrop(d){d.down=true;d.t=1;add(1000,62,d.y+15);snd('drop');burst(44,d.y+15,8,'#ffd27a');
  if(drops.every(o=>o.down)&&!S.open&&!S.swarm){S.open=true;add(10000,Q.x,Q.y-40,true);say("Queen's cell is open. Shoot the middle!",5);snd('open')}}
-function startSwarm(){S.open=false;S.swarm=true;S.save=now+12;S.q.push(now+.3,now+1.5);drops.forEach(d=>d.down=false);flowers.forEach(f=>f.lit=true);add(20000,Q.x,Q.y-40,true);say('Swarm! Three balls. Flowers are jackpots',4);snd('big')}
+function shock(x,y,col){if(!calm&&rings.length<8)rings.push({x,y,col,t:0})}
+function activateWell(seconds=8){S.wellUntil=Math.max(S.wellUntil,now+seconds);shock(Q.x,Q.y,'#b9a0ff');burst(Q.x,Q.y,28,'#b9a0ff')}
+function kickBall(dir){balls.push({x:Q.x+dir*36,y:Q.y-25,vx:dir*420,vy:-530,lane:false,auto:null,held:0,free:now+1.5,still:0,trail:[]})}
+function startSwarm(kind='queen'){if(S.swarm||S.mode!=='play'||S.tilt)return;S.open=false;S.swarm=true;S.hiveHits=0;S.hiveFlash=1;S.save=now+12;
+ const missing=Math.max(0,3-balls.length-S.q.length);
+ if(kind==='hive'){for(let i=0;i<missing;i++)kickBall(i%2===0?-1:1);activateWell(10);shock(Q.x,Q.y,'#ffd27a');shake=1;burst(Q.x,Q.y,80,'#ffd27a')}
+ else {for(let i=0;i<missing;i++)S.q.push(now+.3+i*1.2)}
+ drops.forEach(d=>d.down=false);flowers.forEach(f=>f.lit=true);add(kind==='hive'?30000:20000,Q.x,Q.y-40,true);say(kind==='hive'?'HIVE KICK! Gravity swarm multiball!':'Swarm! Three balls. Flowers are jackpots',5);snd(kind==='hive'?'hive':'big')}
+function hitHive(b){if(S.swarm||S.open||S.tilt||S.mode!=='play')return;
+ if(now<(b.hiveCool||0))return;b.hiveCool=now+.4;S.hiveHits++;S.hiveFlash=1;add(2500,Q.x,Q.y-36);pollen(2);burst(Q.x,Q.y,18,'#ffd27a');shock(Q.x,Q.y,'#ffd27a');snd('bump');
+ if(S.hiveHits>=HIVE_GOAL)startSwarm('hive');else say('Wake the hive '+S.hiveHits+'/'+HIVE_GOAL,2)}
+function enterRamp(b){b.ramp=0;b.trail=[];S.rampFlash=1;snd('ramp');say('Honey ramp!',2)}
+function advanceRamp(b,dt){b.ramp+=dt/RAMP.seconds;const t=Math.min(1,b.ramp),p=rampPoint(t);b.x=p.x;b.y=p.y;if(t>=1){delete b.ramp;b.rampCool=now+2.5;b.vx=-270;b.vy=120;b.free=now+.5;S.rampTrips++;S.rampFlash=1;add(5000,RAMP.exit.x,RAMP.exit.y-20,true);activateWell(8);shock(b.x,b.y,'#ffd27a');burst(b.x,b.y,30,'#ffd27a');snd('open');say('Gravity well online! 5,000',4)}}
+function applyWell(b,dt){if(S.tilt||S.wellUntil<=now||b.lane||b.held||b.ramp!=null)return;const dx=Q.x-b.x,dy=Q.y-b.y,d=Math.hypot(dx,dy);if(d<23||d>205)return;const f=1450*(1-d/205),nx=dx/d,ny=dy/d;b.vx+=(nx*f-ny*f*.28)*dt;b.vy+=(ny*f+nx*f*.28)*dt}
+
 function drained(b){balls.splice(balls.indexOf(b),1);snd('drain');
  if(S.mode!=='play')return;
  if(!S.tilt&&now<S.save){S.q.push(now+.4);say('Ball saved',2);return}
  const alive=balls.length+S.q.length;
- if(S.swarm&&alive<=1){S.swarm=false;flowers.forEach(f=>f.lit=false);if(alive)say('Swarm settled. Spell HIVE again',3)}
+ if(S.swarm&&alive<=1){S.swarm=false;flowers.forEach(f=>f.lit=false);if(alive)say('Swarm settled. Wake the hive again',3)}
  if(!alive)endBall()}
 function endBall(){
  const bonus=S.tilt?0:cells.filter(c=>c.f).length*500*S.mult+S.mult*1000;S.score+=bonus;S.mode='between';S.next=now+2;
@@ -168,7 +187,7 @@ function nextBall(){
  if(S.extra){S.extra--;say('Same bee flies again',3)}
  else if(S.ball>=3){over();return}
  else{S.ball++;say('Ball '+S.ball+'. Hold and release to launch',5)}
- S.mode='play';S.tilt=false;S.tiltN=0;S.mult=1;S.armed=true;S.save=0;S.swarm=false;flowers.forEach(f=>f.lit=false);lanes.forEach(l=>l.lit=false);spawn(false)}
+ S.mode='play';S.tilt=false;S.tiltN=0;S.mult=1;S.armed=true;S.save=0;S.swarm=false;S.wellUntil=0;flowers.forEach(f=>f.lit=false);lanes.forEach(l=>l.lit=false);spawn(false)}
 function over(){S.mode='over';const rec=S.score>best;if(rec){best=S.score;try{localStorage.setItem('hivePinballBest',best)}catch{}}
  say('Game over',999);$('cardTitle').textContent=rec?'New best':'Game over';$('cardText').textContent=fmt(S.score)+(rec?' points. The hive is impressed.':' points. Best is '+fmt(best)+'.');$('startBtn').textContent='Play again';$('startCard').hidden=false;snd(rec?'big':'over')}
 function nudge(){if(S.mode!=='play'||S.tilt||paused)return;S.tiltN++;const k=Math.random()<.5?-1:1;
@@ -187,8 +206,9 @@ function solve(b,cx,cy,rad,e,kick){let nx=b.x-cx,ny=b.y-cy;const d2=nx*nx+ny*ny;
  const d=Math.sqrt(d2)||.001;nx/=d;ny/=d;b.x=cx+nx*rad;b.y=cy+ny*rad;const vn=b.vx*nx+b.vy*ny;if(vn>=0)return 0;
  let out=-vn>45?-vn*e:0;if(kick&&-vn>40)out=Math.max(out,kick);b.vx+=(out-vn)*nx;b.vy+=(out-vn)*ny;return -vn}
 function stepBall(b,dt){
+ if(b.ramp!=null){advanceRamp(b,dt);return}
  if(b.held){b.held-=dt;b.x=Q.x;b.y=Q.y;if(b.held<=0){b.held=0;b.free=now+1;b.vx=(Math.random()-.5)*300;b.vy=-620;startSwarm()}return}
- b.vy+=G*dt;const v=Math.hypot(b.vx,b.vy);if(v>VMAX){b.vx*=VMAX/v;b.vy*=VMAX/v}
+ const prevY=b.y;applyWell(b,dt);b.vy+=G*dt;const v=Math.hypot(b.vx,b.vy);if(v>VMAX){b.vx*=VMAX/v;b.vy*=VMAX/v}
  b.x+=b.vx*dt;b.y+=b.vy*dt;
  for(const w of walls){const v=touch(b,w);if(v>260)snd('tick',v)}
  if(b.lane){
@@ -198,6 +218,8 @@ function stepBall(b,dt){
   if(b.y<250&&s>0&&s/56>R+5){b.lane=false;b.auto=null;if(S.armed){S.armed=false;S.save=now+10;say('Ball saver on',2)}}
   return}
  touch(b,GATE);
+ if(!S.tilt&&S.mode==='play'&&now>=(b.rampCool||0)&&prevY>=RAMP.entry.y&&b.y<RAMP.entry.y&&Math.abs(b.x-RAMP.entry.x)<26&&b.vy<-300){enterRamp(b);return}
+ if(!S.open&&!S.tilt&&!S.swarm&&!(b.free>now)){const hit=solve(b,Q.x,Q.y,R+HIVE_RADIUS,.65,560);if(hit>45)hitHive(b)}
  for(const s of slings)if(solveSling(b,s))break;
  for(const o of bumpers){const v=solve(b,o.x,o.y,R+o.r,.6,500);if(v>40){o.t=1;add(250,o.x,o.y-34);pollen(1);snd('bump');burst(b.x,b.y,5,o.c?'#9b7bea':'#f2a93b')}}
  for(const f of flowers){const v=solve(b,f.x,f.y,R+f.r,.5,230);if(v>40){f.t=1;pollen(2);
@@ -224,14 +246,14 @@ function step(dt){
  now+=dt;
  for(const f of flips){const to=f.on?-.5:.5,p=f.a,m=(f.on?17:10)*dt;f.a+=Math.max(-m,Math.min(m,to-f.a));f.w=(f.a-p)/dt}
  if(pulling)pull=Math.min(1,pull+dt/1.1);
- for(let i=0;i<balls.length;i++){const a=balls[i];for(let j=i+1;j<balls.length;j++){const b=balls[j];if(a.held||b.held||a.lane!==b.lane)continue;
+ for(let i=0;i<balls.length;i++){const a=balls[i];for(let j=i+1;j<balls.length;j++){const b=balls[j];if(a.held||b.held||a.ramp!=null||b.ramp!=null||a.lane!==b.lane)continue;
   let nx=b.x-a.x,ny=b.y-a.y,d=Math.hypot(nx,ny)||.001;if(d<2*R){nx/=d;ny/=d;const o=(2*R-d)/2;a.x-=nx*o;a.y-=ny*o;b.x+=nx*o;b.y+=ny*o;
    const v=(b.vx-a.vx)*nx+(b.vy-a.vy)*ny;if(v<0){a.vx+=v*.95*nx;a.vy+=v*.95*ny;b.vx-=v*.95*nx;b.vy-=v*.95*ny}}}}
  for(const b of [...balls]){stepBall(b,dt);if(b.y>948&&!b.lane)drained(b);else if(!(b.x>0&&b.x<W&&b.y>-20&&b.y<H+30)){b.x=249;b.y=200;b.vx=b.vy=0;b.lane=false}}
  if(spin.w){spin.a+=spin.w*dt;spin.acc+=Math.abs(spin.w*dt);spin.w*=1-1.1*dt;if(Math.abs(spin.w)<1.2)spin.w=0;if(spin.acc>Math.PI){spin.acc-=Math.PI;add(100);snd('spin')}}
  if(S.q.length&&S.q[0]<=now&&!balls.some(b=>b.lane)){S.q.shift();spawn(true)}
  if(S.mode==='between'&&now>=S.next)nextBall();
- S.tiltN=Math.max(0,S.tiltN-dt*.45*(S.tilt?0:1));
+ S.tiltN=Math.max(0,S.tiltN-dt*.45*(S.tilt?0:1));S.hiveFlash=Math.max(0,S.hiveFlash-dt*2);S.rampFlash=Math.max(0,S.rampFlash-dt*1.2);
 }
 
 /* ---------- sound ---------- */
@@ -241,6 +263,8 @@ const SND={flip:[[150,60,.05,'square',.12]],flop:[[90,50,.04,'square',.05]],bump
  drop:[[260,130,.12,'square',.14],[880,880,.1,'sine',.12,.05]],flower:[[660,990,.14,'sine',.25]],lane:[[880,1175,.1,'sine',.22]],spin:[[1300,900,.03,'square',.05]],launch:[[90,420,.22,'sawtooth',.14]],nudge:[[70,40,.12,'triangle',.4]],
  drain:[[330,70,.5,'triangle',.28]],over:[[392,392,.18,'triangle',.25],[311,311,.18,'triangle',.25,.2],[220,200,.5,'triangle',.28,.4]],start:[[392,392,.1,'triangle',.25],[523,523,.1,'triangle',.25,.1],[784,784,.25,'triangle',.25,.2]],
  open:[[523,523,.09,'triangle',.24],[659,659,.09,'triangle',.24,.08],[988,988,.22,'triangle',.24,.16]],big:[[523,523,.1,'sawtooth',.1],[659,659,.1,'sawtooth',.1,.09],[784,784,.1,'sawtooth',.1,.18],[1047,1047,.4,'triangle',.28,.27],[180,240,.7,'sawtooth',.06]]};
+SND.ramp=[[180,400,.2,'triangle',.23],[440,880,.2,'sine',.22,.15],[880,1320,.2,'sine',.18,.3]];
+SND.hive=[[70,130,.6,'triangle',.3],[262,392,.18,'sawtooth',.13],[392,523,.18,'sawtooth',.13,.15],[523,784,.2,'triangle',.24,.3],[784,1047,.5,'triangle',.28,.48]];
 function soundUI(){const b=$('soundBtn'),active=!mute&&ac?.state==='running';b.textContent=!SoundContext?'Sound unavailable':mute?'Sound off':active?'Sound on':'Enable sound';b.setAttribute('aria-pressed',String(active));b.disabled=!SoundContext;b.title=active?'Tap to mute; tap again for a test chime':mute?'Tap to enable and test sound':'Tap to unlock browser audio'}
 function snd(k){if(mute||!SND[k])return;if(!ac||ac.state!=='running'){if(k==='start'||k==='launch')pendingSound=k;return}const t=ac.currentTime;if(t-(last[k]??-Infinity)<.045)return;last[k]=t;
  for(const [a,z,d,type,g,at=0] of SND[k]){const o=ac.createOscillator(),v=ac.createGain(),s=t+at+.008;o.type=type;o.frequency.setValueAtTime(a,s);o.frequency.exponentialRampToValueAtTime(z,s+d);v.gain.setValueAtTime(g*.85,s);v.gain.exponentialRampToValueAtTime(.001,s+d);o.connect(v).connect(ac.destination);o.start(s);o.stop(s+d);o.onended=()=>{o.disconnect();v.disconnect()}}}
@@ -308,7 +332,26 @@ function drawApron(){
  for(const m of [x=>x,MX]){poly(c,[[m(20),872],[m(66),884],[m(176),932],[m(190),H+4],[m(20),H+4]]);c.closePath();c.fill();c.stroke()}
  bee(c,72,926,1.2,-.25,0);bee(c,426,926,1.2,Math.PI+.25,0);
 }
-const swarmBees=Array.from({length:9},(_,i)=>({p:i*2.4,r:120+i*13,s:.5+(i%3)*.12}));
+const swarmBees=Array.from({length:18},(_,i)=>({p:i*2.4,r:95+(i%9)*13,s:.5+(i%3)*.12}));
+function drawRamp(){
+ c.save();c.lineCap='round';c.lineJoin='round';rampTrace(c);c.strokeStyle='#08050aaf';c.lineWidth=37;c.stroke();
+ rampTrace(c);c.strokeStyle='#d49b45';c.lineWidth=29;c.stroke();
+ rampTrace(c);c.strokeStyle='#22151fe9';c.lineWidth=23;c.stroke();
+ rampTrace(c);c.strokeStyle=S.rampFlash>0?'#fff1b5':'#ad79df';c.lineWidth=3;c.stroke();
+ if(!calm){c.setLineDash([5,22]);c.lineDashOffset=-now*65;rampTrace(c);c.strokeStyle='#ffc96a';c.lineWidth=6;c.stroke();c.setLineDash([])}
+ c.translate(RAMP.entry.x,RAMP.entry.y);c.strokeStyle='#ffe3a8';c.lineWidth=2;c.beginPath();c.moveTo(-15,6);c.lineTo(0,-11);c.lineTo(15,6);c.stroke();c.restore();
+ text(c,'RAMP',RAMP.entry.x-4,RAMP.entry.y+17,'800 12px Inter,sans-serif','#ffd27a');
+}
+function drawWell(dt){
+ const active=S.wellUntil>now&&!S.tilt;
+ if(active){const left=Math.max(0,S.wellUntil-now),fade=Math.min(1,left);c.save();c.translate(Q.x,Q.y);light(0,0,215,'#8d61ff',.38*fade);
+ for(let i=0;i<5;i++){c.beginPath();const rad=35+i*32,rot=calm?i*.75:now*(i%2?-.65:.9)+i; c.ellipse(0,0,rad,rad*.64,rot,0,TAU);c.strokeStyle=i%2?'#f2a93b':'#b9a0ff';c.globalAlpha=(.32-i*.035)*fade;c.lineWidth=2;c.stroke()}
+ if(!calm){for(let i=0;i<30;i++){const a=i*2.399+now*(.8+i%3*.24),r=40+((i*31+now*45)%148);circ(c,Math.cos(a)*r,Math.sin(a)*r*.76,1.5+i%3*.65);c.globalAlpha=.55*fade;c.fillStyle=i%3?'#ad92ff':'#ffd27a';c.fill()}}
+ c.restore();text(c,'GRAVITY WELL '+Math.ceil(left)+'s',Q.x,Q.y-153,'800 12px Inter,sans-serif','#eadbff')}
+ rings=rings.filter(r=>(r.t+=dt)<.85);if(!calm)for(const r of rings){c.save();c.globalAlpha=(1-r.t/.85)*.8;circ(c,r.x,r.y,24+r.t*220);c.strokeStyle=r.col;c.lineWidth=3*(1-r.t/.85)+1;c.stroke();c.restore()}
+ for(let i=0;i<HIVE_GOAL;i++){const a=-Math.PI/2+i*TAU/HIVE_GOAL,x=Q.x+Math.cos(a)*37,y=Q.y+Math.sin(a)*37;circ(c,x,y,4.8);c.fillStyle=i<S.hiveHits||S.swarm?'#ffe097':'#331e42';c.fill();c.strokeStyle='#d6b8ff';c.lineWidth=1;c.stroke();if(i<S.hiveHits||S.swarm)light(x,y,12,'#ffd27a',.85)}
+ if(S.hiveFlash>0)light(Q.x,Q.y,93,'#ffd27a',S.hiveFlash);
+}
 function draw(dt){
  c.setTransform(1,0,0,1,0,0);c.drawImage(base,0,0);
  let ox=0,oy=0;if(shake>0){shake=Math.max(0,shake-dt*4);if(!calm){ox=Math.sin(shake*30)*5*shake;oy=-4*shake}}
@@ -318,10 +361,13 @@ function draw(dt){
  for(const o of cells){if(o.f){hex(c,o.x,o.y,23);const q=c.createLinearGradient(0,o.y-22,0,o.y+22);q.addColorStop(0,'#ffd97e');q.addColorStop(1,'#e08a1a');c.fillStyle=q;c.fill();c.fillStyle='#fff6';c.beginPath();c.ellipse(o.x-7,o.y-10,6,3,-.5,0,TAU);c.fill()}
   else if(flow){hex(c,o.x,o.y,23);c.fillStyle=`rgba(255,200,90,${.25+.35*(.5+.5*Math.sin(now*7+o.x*.05+o.y*.04))})`;c.fill()}
   if(o.t>0){light(o.x,o.y,44,'#ffd27a',o.t);o.t-=dt*1.6}}
+ drawRamp();
  // queen's cell
  hex(c,Q.x,Q.y,25);c.fillStyle=S.open?'#0d0714':'#5b3fa6';c.fill();c.strokeStyle=S.open&&blink?'#fff':'#c9b2ff';c.lineWidth=3;c.stroke();
  if(S.open){light(Q.x,Q.y,70,'#9b7bea',.5+.5*pulse);for(let i=0;i<3;i++){c.globalAlpha=blink===(i%2===0)?1:.35;c.fillStyle='#ffd27a';const y=Q.y+160+i*18;poly(c,[[Q.x-11,y+9],[Q.x,y-5],[Q.x+11,y+9]]);c.closePath();c.fill()}c.globalAlpha=1}
  else bee(c,Q.x+1,Q.y+2,1.05,-Math.PI/2,0,true);
+ drawWell(dt);
+ if(S.swarm)text(c,'HIVE KICK',Q.x,Q.y+57,'800 15px Inter,sans-serif','#ffd27a');else if(!S.open)text(c,S.hiveHits+'/'+HIVE_GOAL+' HITS',Q.x,Q.y+56,'800 12px Inter,sans-serif','#ffd27a');
  // lane lights
  for(const l of lanes){circ(c,l.x,l.y,13);c.fillStyle=l.lit?'#ffd27a':'#2a1838';c.fill();c.strokeStyle='#9b7bea';c.lineWidth=2;c.stroke();text(c,l.l,l.x,l.y+1,'800 16px Fraunces,serif',l.lit?'#2a1607':'#c9b2ff');if(l.lit)light(l.x,l.y,34,'#ffd27a',.5);if(l.t>0){light(l.x,l.y,50,'#ffffff',l.t);l.t-=dt*3}}
  // ball saver
@@ -341,7 +387,7 @@ function draw(dt){
  {const y=896+pull*34;c.fillStyle='#d8cbb5';c.fillRect(496,y+8,10,H);c.fillStyle='#f2a93b';c.fillRect(488,y,26,9);c.strokeStyle='#a89a80';c.lineWidth=2;for(let i=0;i<5;i++){const yy=y+14+i*(H-y-14)/5;c.beginPath();c.moveTo(490,yy);c.lineTo(512,yy+4);c.stroke()}
   if(pull){c.fillStyle='#0008';c.fillRect(486,700,30,120);c.fillStyle=pull>.45&&pull<.68?'#c9b2ff':'#f2a93b';c.fillRect(489,817-114*pull,24,114*pull)}}
  // balls
- for(const b of balls){if(!b.held){b.trail.push([b.x,b.y]);if(b.trail.length>9)b.trail.shift();if(!calm)b.trail.forEach((p,i)=>{c.globalAlpha=i*.035;circ(c,p[0],p[1],R*(.4+i*.06));c.fillStyle=flow?'#ffd27a':'#fff';c.fill()});c.globalAlpha=1}
+ for(const b of balls){if(!b.held){b.trail.push([b.x,b.y]);if(b.trail.length>16)b.trail.shift();if(!calm)b.trail.forEach((p,i)=>{c.globalAlpha=i*.025;circ(c,p[0],p[1],R*(.3+i*.035));c.fillStyle=S.wellUntil>now?'#b9a0ff':flow||b.ramp!=null?'#ffd27a':'#fff';c.fill()});c.globalAlpha=1}
   c.fillStyle='#0007';circ(c,b.x+3,b.y+6,R);c.fill();const r=b.held?R*Math.min(1,b.held+.3):R,q=c.createRadialGradient(b.x-4,b.y-5,1,b.x,b.y,r);q.addColorStop(0,'#fff');q.addColorStop(.35,'#d9d4d8');q.addColorStop(.75,'#7d7484');q.addColorStop(1,'#33283a');c.fillStyle=q;circ(c,b.x,b.y,r);c.fill()}
  // bumpers
  for(const o of bumpers){const t=Math.max(0,o.t),k=1+t*.09,a=o.c?'#9b7bea':'#f2a93b';light(o.x,o.y,62+t*30,a,.35+t*.65);
@@ -354,7 +400,7 @@ function draw(dt){
   c.fillStyle='#0006';shape(7);c.fillStyle=S.tilt?'#6b5a45':'#f2a93b';shape(0);c.strokeStyle='#fff3d0';c.lineWidth=4;c.beginPath();c.moveTo(f.px+dx*14,f.py+dy*14);c.lineTo(x2-dx*4,y2-dy*4);c.stroke();circ(c,f.px,f.py,5);c.fillStyle='#5b3fa6';c.fill()}
  drawApron();
  // bees in flight
- if(!calm){const n=S.swarm?9:2;for(let i=0;i<n;i++){const b=swarmBees[i],sp=S.swarm?1.7:.45,t=now*sp+b.p,x=249+Math.cos(t)*b.r*.95,y=400+Math.sin(t*1.3)*b.r*1.5;const x2=249+Math.cos(t+.03)*b.r*.95,y2=400+Math.sin((t+.03)*1.3)*b.r*1.5;bee(c,x,y,b.s*1.2,Math.atan2(y2-y,x2-x),Math.sin(now*45+i))}}
+ if(!calm){const n=S.swarm?18:2;for(let i=0;i<n;i++){const b=swarmBees[i],sp=S.swarm?1.7:.45,t=now*sp+b.p,x=249+Math.cos(t)*b.r*.95,y=400+Math.sin(t*1.3)*b.r*1.5;const x2=249+Math.cos(t+.03)*b.r*.95,y2=400+Math.sin((t+.03)*1.3)*b.r*1.5;bee(c,x,y,b.s*1.2,Math.atan2(y2-y,x2-x),Math.sin(now*45+i))}}
  // particles and score pops
  parts=parts.filter(p=>(p.t+=dt)<p.l);for(const p of parts){p.vy+=500*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;c.globalAlpha=1-p.t/p.l;c.fillStyle=p.c;hex(c,p.x,p.y,4);c.fill()}
  pops=pops.filter(p=>(p.t+=dt)<(p.big?1.5:.8));for(const p of pops){c.globalAlpha=Math.min(1,2-p.t*(p.big?1.33:2.5));c.font=`800 ${p.big?30:17}px Fraunces,serif`;c.textAlign='center';c.textBaseline='middle';c.lineWidth=4;c.lineJoin='round';c.strokeStyle='#1d1005';c.strokeText(p.s,p.x,p.y-p.t*34);c.fillStyle=p.big?'#ffd27a':'#fff';c.fillText(p.s,p.x,p.y-p.t*34)}
@@ -364,7 +410,7 @@ function draw(dt){
 const setT=(el,t)=>{if(el.textContent!==t)el.textContent=t};
 function hud(){shown+=(S.score-shown)*.25;if(S.score-shown<5)shown=S.score;setT($('score'),fmt(shown));
  let m=msgT>now?msgText:S.mode==='attract'?'Press start':S.swarm?'Swarm! Hit the flowers':S.flow>now?'Honey flow, double score: '+Math.ceil(S.flow-now):waiting()?'Hold and release to launch':S.open?"Shoot the queen's cell":'Spell HIVE, fill the comb';setT($('msg'),m);
- setT($('sBall'),S.ball+' of 3'+(S.extra?' +'+S.extra:''));setT($('sMult'),S.mult+'x');setT($('sBest'),fmt(Math.max(best,S.score)))}
+ setT($('sBall'),S.ball+' of 3'+(S.extra?' +'+S.extra:''));setT($('sMult'),S.mult+'x');setT($('sBest'),fmt(Math.max(best,S.score)));setT($('sHive'),S.swarm?'AWAKE':S.hiveHits+'/'+HIVE_GOAL)}
 function size(){const s=$('stage').parentElement,wide=innerWidth>=960,availH=wide?innerHeight-32:$('stage').clientHeight,availW=wide?innerWidth-560:s.clientWidth-16;
  const w=Math.max(200,Math.min(availW,availH*W/H)),d=Math.min(2,devicePixelRatio||1);cv.style.width=w+'px';cv.style.height=w*H/W+'px';cv.width=Math.round(w*d);cv.height=Math.round(w*d*H/W);K=cv.width/W;drawBase()}
 let prev=0,acc=0;
