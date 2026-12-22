@@ -68,3 +68,8 @@ Verification: source-level JavaScript and control wiring checks; real GPU and de
 The first design is Honeycomb (102/38); Start fresh uses the default 96/34 ring and gear. Polygon corners are softened, and tightly concave stencils may overlap the virtual rolling gear. Tube-mesh OBJ exports include per-vertex RGB (display support depends on the importing 3D tool). No third-party code, artwork, libraries, accounts or remote storage are used.
 
 Verification: `node --test tests/*.cjs` passes 17 tests including the existing Laboratory tests; the DOM harness is not a substitute for desktop/mobile rendering, PNG decoding or Blender/Inkscape import checks. See [issue #6](https://github.com/meistro57/Eli/issues/6) for the remaining acceptance rehearsal.
+
+
+## StageMind Cartridge Studio — concept
+
+[Explore Cartridge Studio](https://meistro57.github.io/Eli/cartridge-studio.html). A public concept showcase, not a released editor: visual storyboard, Living Worlds, AI-assisted scene design, timelines, rehearsal and a validated portable cartridge. The original concept artwork is bundled as `assets/cartridge-studio-poster.webp`. Development of the presentation engine lives in [StageMind](https://github.com/meistro57/StageMind).
