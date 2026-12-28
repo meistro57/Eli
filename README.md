@@ -6,12 +6,16 @@ A public, versioned capability atlas for the human–AI collaboration between Me
 
 ## Explore
 
-The website uses a responsive honey-and-violet visual language inspired by the Quantum Minds United site supplied by Meistro. The interactive honeycomb connects ten capability families to a searchable catalogue of registered tools. Its signal paths and illustrative interface previews are visual explanations, not live tool calls.
+The website uses a responsive honey-and-violet visual language inspired by the Quantum Minds United site supplied by Meistro. The interactive honeycomb connects fifteen capability families to a searchable catalogue of registered tools. Its signal paths and illustrative interface previews are visual explanations, not live tool calls.
 
 - 69 tools in the initial snapshot: 55 HiveMind Bridge tools and 14 G098 Crush Controller tools.
 - Six operator tools are registered; operator-only inspection has been verified.
 - First remotely initiated development job and token-budget regression checks are still pending in the initial snapshot.
 - All public counts are dated, not live telemetry.
+
+## Current capability snapshot — 28 December 2026
+
+160 registered tools across three connectors: **55 HiveMind, 19 G098 Crush Controller and 86 QMU Discourse**. Fifteen families include five forum-specific groups: discovery (18), publishing (11), organisation (23), moderation (18), administration (16). The inventory reflects registered interfaces, not a guarantee of permissions or successful invocation; the public website cannot operate the forum or any private service. Two newly registered directory-job tools are also included.
 
 ## Publish
 
