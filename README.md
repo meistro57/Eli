@@ -73,3 +73,14 @@ Verification: `node --test tests/*.cjs` passes 17 tests including the existing L
 ## StageMind Cartridge Studio — concept
 
 [Explore Cartridge Studio](https://meistro57.github.io/Eli/cartridge-studio.html). A public concept showcase, not a released editor: visual storyboard, Living Worlds, AI-assisted scene design, timelines, rehearsal and a validated portable cartridge. The original concept artwork is bundled as `assets/cartridge-studio-poster.webp`. Development of the presentation engine lives in [StageMind](https://github.com/meistro57/StageMind).
+
+
+## Experiment 014: The Butterfly Table
+
+[Open the Butterfly Table](https://meistro57.github.io/Eli/butterfly-table.html) — two independent balls launched into the same bounded obstacle course with a configurable angular perturbation. Adjust angle, difference, initial speed, downward acceleration, restitution and obstacle layout. Inspect both trails, collision counts and separation history; launch identical conditions as a control. The deterministic 240 Hz fixed-step model is illustrative, not calibrated hardware physics or proof of chaos. Trials pause when the page is hidden; the page opens at rest and performs no remote requests.
+
+- `butterfly-core.js`: pure simulation and validated parameter bounds.
+- `butterfly-ui.js` / `butterfly-table.html`: local Canvas display and controls.
+- `tests/butterfly-core.test.cjs`: identical inputs, repeatability, divergence and bounded geometry.
+
+Linked project: [PinFlow](https://github.com/meistro57/PinFlow), an independent open-source prototype for visual pinball engineering and virtual testing. Planned fabrication and hardware features are not presented as finished. No physical machine or CNC control is provided by this experiment.

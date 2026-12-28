@@ -1,0 +1,6 @@
+const test=require('node:test'),assert=require('node:assert/strict'),B=require('../butterfly-core.js');
+function finish(p){const s=B.create(p);for(let i=0;i<4800;i++)B.step(s);return s}
+test('identical trajectories remain identical on every layout',()=>{for(const layout of Object.keys(B.layouts)){const s=finish({layout,delta:0});assert.deepEqual(s.a,s.b);assert.equal(s.maxSep,0)}});
+test('small perturbation diverges in default layout, reproducibly',()=>{const a=finish({delta:.15}),b=finish({delta:.15});assert.deepEqual(a,b);assert.ok(a.maxSep>20);assert.equal(a.tick,4800);B.step(a);assert.equal(a.tick,4800)});
+test('bounded positions and finite speeds across layouts and extremes',()=>{for(const layout of Object.keys(B.layouts))for(const angle of [-55,0,55])for(const gravity of [0,360]){const s=B.create({layout,angle,gravity,speed:850,bounce:1,delta:5});for(let i=0;i<4800;i++){B.step(s);for(const b of [s.a,s.b]){assert.ok(b.x>=B.R-1e-6&&b.x<=B.W-B.R+1e-6);assert.ok(b.y>=B.R-1e-6&&b.y<=B.H-B.R+1e-6);assert.ok(Number.isFinite(b.vx)&&Number.isFinite(b.vy))}}}});
+test('invalid settings are constrained',()=>{const p=B.params({layout:'__proto__',angle:Infinity,delta:-10,speed:99999,bounce:0,gravity:-1});assert.deepEqual(p,{layout:'hive',angle:20,delta:0,speed:850,gravity:0,bounce:.55})});
